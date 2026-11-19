@@ -16,6 +16,12 @@ Menu mà không cần quyền quản trị.
 > [!meo]
 > Khi cài bản mới, các cài đặt và dữ liệu đã lưu trên máy vẫn được giữ nguyên.
 
+> [!meo]
+> Muốn gỡ WFX Smart, mở Settings của Windows → Apps → Installed apps, chọn
+> WFX Smart rồi bấm `Uninstall`. Bộ gỡ tự đóng ứng dụng đang chạy, xóa thư mục
+> cài đặt, lối tắt Desktop/Start Menu và mục `Khởi động cùng Windows`. Tài
+> khoản và cài đặt đã lưu được giữ lại để lần cài sau dùng tiếp.
+
 ## Gặp lỗi thì sao
 
 | Hiện tượng | Cách xử lý |

@@ -233,6 +233,11 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   `%LocalAppData%\Programs\WFX Smart`, không yêu cầu Admin, mặc định tạo shortcut
   Desktop/Start Menu và dùng Restart Manager để đóng app khi nâng cấp. Không
   được xóa dữ liệu `%LocalAppData%\WFX-Panel` khi cài, upgrade hoặc uninstall.
+  Uninstall phải tự đóng đúng `{app}\WFX-Panel.exe` (theo đường dẫn, không theo
+  tên), xóa shortcut Desktop/Start Menu, xóa value `WFXPanel` trong HKCU Run
+  khi nó trỏ đúng exe đang gỡ (bản portable dùng chung tên value) và xóa cả
+  thư mục `{app}`, nhưng chỉ khi tên thư mục đúng là `WFX Smart` vì bản cài cũ
+  từng cho chọn thư mục.
   Updater phải nhận diện kiểu cài đặt hiện tại: bản đã cài bằng Setup luôn tải,
   xác minh và chạy asset Setup để Inno Setup nâng cấp/giữ registry, shortcut và
   Uninstall; chỉ bản portable chạy `WFX-Panel.exe` trực tiếp mới tải ZIP và tự

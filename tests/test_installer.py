@@ -13,7 +13,48 @@ def test_installer_is_per_user_and_keeps_user_data_outside_install_tree():
     assert r"DefaultDirName={localappdata}\Programs\WFX Smart" in source
     assert "PrivilegesRequired=lowest" in source
     assert "{localappdata}\\WFX-Panel" not in source
-    assert "[UninstallDelete]" not in source
+
+
+def _section(source: str, name: str) -> str:
+    start = source.index(f"[{name}]\n") + len(name) + 3
+    end = source.find("\n[", start)
+    return source[start:] if end < 0 else source[start:end]
+
+
+def test_uninstall_removes_app_shortcuts_and_startup_but_keeps_user_data():
+    source = INSTALLER.read_text(encoding="utf-8")
+    uninstall_delete = _section(source, "UninstallDelete")
+    entries = [
+        line for line in uninstall_delete.splitlines()
+        if line.startswith("Type:")
+    ]
+
+    # Chỉ dọn shortcut + nhóm Start Menu; không mục nào trỏ ra ngoài chúng.
+    assert entries == [
+        'Type: files; Name: "{autodesktop}\\WFX Smart.lnk"',
+        'Type: files; Name: "{group}\\WFX Smart.lnk"',
+        'Type: dirifempty; Name: "{group}"',
+    ]
+    assert "WFX-Panel" not in "\n".join(entries)
+
+    # App đang chạy phải được đóng (đúng exe theo đường dẫn) trước khi gỡ.
+    assert "function InitializeUninstall(): Boolean;" in source
+    assert "CloseInstalledApp('gỡ cài đặt')" in source
+    assert "CloseInstalledApp('nâng cấp')" in source
+
+    # Run key do app ghi: chỉ xóa value WFXPanel khi nó trỏ đúng exe đang gỡ.
+    assert "RunKeyPath = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run';" in source
+    assert "RunValueName = 'WFXPanel';" in source
+    assert "RegDeleteValue(HKCU, RunKeyPath, RunValueName)" in source
+    assert "Pos(Lowercase(ExpandConstant('{app}\\{#MyAppExeName}'))" in source
+    assert "CurUninstallStep = usUninstall" in source
+
+    # Thư mục cài chỉ bị xóa cả cây khi đúng là thư mục riêng "WFX Smart".
+    assert "InstallFolderName = 'WFX Smart';" in source
+    assert "CompareText(ExtractFileName(AppDir), InstallFolderName) = 0" in source
+    assert "DelTree(AppDir, True, True, True)" in source
+    assert "CurUninstallStep = usPostUninstall" in source
+    assert source.count("DelTree(") == 1
 
 
 def test_installer_closes_running_app_and_creates_windows_shortcuts():

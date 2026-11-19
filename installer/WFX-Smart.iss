@@ -64,6 +64,15 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{group}\WFX Smart"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{autodesktop}\WFX Smart"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 
+[UninstallDelete]
+; Inno tự gỡ file/shortcut nó đã ghi trong log uninstall. Các dòng này phủ
+; trường hợp log không có: shortcut của bản cài rất cũ hoặc bị tạo lại. Thư
+; mục {app} được dọn trong [Code] (usPostUninstall) có điều kiện, vì bản cài
+; cũ từng cho chọn thư mục. Dữ liệu %LocalAppData%\WFX-Panel KHÔNG nằm ở đây.
+Type: files; Name: "{autodesktop}\WFX Smart.lnk"
+Type: files; Name: "{group}\WFX Smart.lnk"
+Type: dirifempty; Name: "{group}"
+
 [Run]
 ; Không dùng postinstall: trang Finished đã tắt nên không còn ô tick để bấm.
 ; skipifsilent giữ nguyên vì bản cập nhật trong app chạy /VERYSILENT rồi tự
@@ -99,7 +108,12 @@ begin
   Result := SaveStringToFile(ScriptPath, Script, False);
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+const
+  RunKeyPath = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  RunValueName = 'WFXPanel';
+  InstallFolderName = 'WFX Smart';
+
+function CloseInstalledApp(const Action: String): String;
 var
   HelperPath: String;
   TargetPath: String;
@@ -110,7 +124,7 @@ begin
   TargetPath := ExpandConstant('{app}\{#MyAppExeName}');
   if not WriteCloseAppScript(HelperPath) then
   begin
-    Result := 'Không thể chuẩn bị đóng WFX Smart để bắt đầu nâng cấp.';
+    Result := 'Không thể chuẩn bị đóng WFX Smart để bắt đầu ' + Action + '.';
     Exit;
   end;
   if not Exec(
@@ -122,10 +136,59 @@ begin
     ResultCode
   ) then
   begin
-    Result := 'Không thể đóng WFX Smart để bắt đầu nâng cấp.';
+    Result := 'Không thể đóng WFX Smart để bắt đầu ' + Action + '.';
   end;
   if (Result = '') and (ResultCode <> 0) then
   begin
     Result := 'WFX Smart chưa đóng được. Hãy thoát ứng dụng rồi thử lại.';
   end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := CloseInstalledApp('nâng cấp');
+end;
+
+function InitializeUninstall(): Boolean;
+var
+  Error: String;
+begin
+  // App đang chạy giữ khóa WFX-Panel.exe/_internal: không đóng trước thì
+  // Uninstall bỏ sót file và thư mục cài vẫn còn.
+  Error := CloseInstalledApp('gỡ cài đặt');
+  Result := Error = '';
+  if not Result then
+    SuppressibleMsgBox(Error, mbError, MB_OK, IDOK);
+end;
+
+procedure RemoveStartupEntry();
+var
+  Command: String;
+begin
+  // Run key do chính app ghi (autostart.py), không nằm trong log uninstall.
+  // Chỉ xóa khi nó trỏ đúng exe đang gỡ: bản portable dùng chung tên value.
+  if RegQueryStringValue(HKCU, RunKeyPath, RunValueName, Command) then
+  begin
+    if Pos(Lowercase(ExpandConstant('{app}\{#MyAppExeName}')), Lowercase(Command)) > 0 then
+      RegDeleteValue(HKCU, RunKeyPath, RunValueName);
+  end;
+end;
+
+procedure RemoveInstallFolder();
+var
+  AppDir: String;
+begin
+  AppDir := RemoveBackslash(ExpandConstant('{app}'));
+  // Bản cài cũ từng cho chọn thư mục: chỉ xóa cả cây khi đó đúng là thư mục
+  // riêng của WFX Smart, không bao giờ xóa một thư mục dùng chung.
+  if DirExists(AppDir) and (CompareText(ExtractFileName(AppDir), InstallFolderName) = 0) then
+    DelTree(AppDir, True, True, True);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    RemoveStartupEntry();
+  if CurUninstallStep = usPostUninstall then
+    RemoveInstallFolder();
 end;
