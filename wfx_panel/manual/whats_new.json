@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.2.1",
+    "date": "2026-12-03",
+    "highlights": [
+      {
+        "title": "Sale ASN xác nhận ngày giao hàng đã có trên WFX",
+        "body": "Ứng dụng đi tiếp khi Cargo Ready Date đã đúng ngày cần nhập. Nếu vẫn thiếu PO sau khi thêm lại, ứng dụng báo mã PO và dòng Excel tương ứng.",
+        "entry": "don-hang-sale-asn"
+      },
+      {
+        "title": "Gỡ cài đặt WFX Smart dọn sạch lối tắt và mục khởi động",
+        "body": "Trình gỡ cài đặt xóa lối tắt và mục khởi động của bản đang gỡ. Dữ liệu làm việc và cài đặt người dùng được giữ lại.",
+        "entry": "bat-dau-cai-dat"
+      }
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-11-17",
     "highlights": [

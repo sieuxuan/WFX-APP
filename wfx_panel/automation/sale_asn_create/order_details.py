@@ -32,6 +32,7 @@ from wfx_panel.automation.sale_asn_create.constants import (
 from wfx_panel.automation.sale_asn_create.errors import (
     _filling_cell,
     _POSelectionRequired,
+    _row_label,
 )
 from wfx_panel.automation.sale_asn_create.form import _frame_with_selector
 from wfx_panel.automation.sale_asn_create.line_mapping import (
@@ -485,11 +486,16 @@ def _ensure_order_grid_rows(
         "#sectionOrderDetails",
         timeout_s=PO_POPUP_RECOVERY_TIMEOUT_SECONDS,
     )
-    _wait_order_grid(
+    present = _wait_order_grid(
         refreshed_frame,
         rows,
         timeout_s=ORDER_GRID_SYNC_TIMEOUT_SECONDS,
+        allow_incomplete=True,
     )
+    if missing := _missing_order_rows(rows, present):
+        raise RuntimeError(
+            "SALE_ASN_ORDER_ROWS_NOT_FOUND:" + ", ".join(_row_label(row) for row in missing[:10])
+        )
     _write_log(log, "[SALE ASN] Đã xác nhận đủ PO trong Order Details.")
     return refreshed_frame
 
@@ -629,6 +635,11 @@ def _resolve_separate_order_lines(
     return targets
 
 
+def _set_cargo_ready_date(frame: Frame, cell: Locator, value: str) -> None:
+    if not _table_value_matches(value, cell.evaluate(_READ_TABLE_CELL_JS)):
+        _edit_marked_table_cell(frame, value)
+
+
 def _copy_cargo_ready_date(frame: Frame, cells: Locator, value: str, count: int) -> Sequence[int]:
     """Trả về chỉ số các ô còn cần điền sau khi thử Copy Below."""
     all_rows = range(count)
@@ -639,7 +650,8 @@ def _copy_cargo_ready_date(frame: Frame, cells: Locator, value: str, count: int)
     marked = first.evaluate(_MARK_CARGO_READY_DATE_CELL_JS)
     if not marked.get("ok"):
         return all_rows
-    _edit_marked_table_cell(frame, value)
+    with _filling_cell(marked, "Cargo Ready Date"):
+        _set_cargo_ready_date(frame, first, value)
     if not copy_below.count():
         return all_rows
     _click_dom_action(copy_below)
@@ -685,7 +697,8 @@ def _fill_order_cargo_ready_dates(
     if count > 1 and not skipped_targets and all(date == default_date for _, _, date in dates):
         indexes = _copy_cargo_ready_date(frame, cells, default_date, count)
     for index in indexes:
-        marked = cells.nth(index).evaluate(_MARK_CARGO_READY_DATE_CELL_JS)
+        cell = cells.nth(index)
+        marked = cell.evaluate(_MARK_CARGO_READY_DATE_CELL_JS)
         if not marked.get("ok"):
             raise RuntimeError(f"SALE_ASN_TABLE_MAPPING_FAILED:{marked.get('reason')}")
         po_key = _po_key(marked.get("po_no"))
@@ -694,7 +707,7 @@ def _fill_order_cargo_ready_dates(
             continue
         if (specific := dates_by_target.get(str(marked.get("row_id") or ""))):
             with _filling_cell(marked, "Cargo Ready Date"):
-                _edit_marked_table_cell(frame, specific)
+                _set_cargo_ready_date(frame, cell, specific)
             continue
         matches = [item for item in dates if item[0] == po_key]
         if not matches:
@@ -707,7 +720,7 @@ def _fill_order_cargo_ready_dates(
             if len(specific_dates) > 1:
                 raise RuntimeError("SALE_ASN_TABLE_MAPPING_FAILED:cargo-ready-date-ambiguous")
             value = next(iter(specific_dates), default_date)
-            _edit_marked_table_cell(frame, value)
+            _set_cargo_ready_date(frame, cell, value)
     if skipped_targets:
         _write_log(
             log,

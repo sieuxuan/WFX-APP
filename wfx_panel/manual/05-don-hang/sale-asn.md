@@ -323,5 +323,7 @@ Delivery Terms theo mode đó:
 | Đã đóng cửa sổ Add PO | Hủy phiên đang chuẩn bị và chạy lại từ file để tránh bỏ sót dòng. |
 | Không xuất được form Order Details | Mở đúng chứng từ có PO và vào tab Order Details rồi bấm xuất lại. |
 | PO trong file Excel không có trên trang | Mở đúng Sale ASN có đủ PO rồi bấm thử lại; app không tự thêm PO khi bước Thêm PO đã được bỏ chọn. |
+| Order Details vẫn thiếu PO sau bước Thêm PO | Kiểm tra dòng Excel và mã PO app báo. Bổ sung dòng còn thiếu trên WFX rồi bấm `Thử lại bước này`. |
+| Cargo Ready Date không sửa được | Nếu WFX đã hiện đúng ngày, app xác nhận và đi tiếp. Nếu ngày còn trống hoặc khác ngày trong file, kiểm tra ngày của dòng PO trên WFX rồi bấm `Thử lại bước này` sau khi xử lý. |
 | Order Details, Style Details hoặc cả tab Shipping Info bị lỗi | Giữ nguyên form WFX, sửa trạng thái/ô đang vướng rồi bấm `Thử lại bước này` ngay trong dòng bước đó; hoặc bấm `Bỏ qua ...` nếu muốn tự điền bước đó. Một field riêng lẻ trong Shipping Info sẽ tự được bỏ qua và báo lại trong thẻ kết quả. |
 | Không tìm thấy đúng form đang làm | Quay lại form Sale ASN còn dang dở trên WFX rồi bấm `Thử lại bước này`. Nếu form đã đóng và mất dữ liệu chưa lưu, bấm `Chọn file khác` để bắt đầu lượt mới. |

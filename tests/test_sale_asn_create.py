@@ -1301,8 +1301,9 @@ def test_sale_asn_order_grid_retries_only_rows_missing_after_final_ok(monkeypatc
     def fake_wait(frame, waited_rows, timeout_s, *, allow_incomplete=False):
         calls["wait"].append((frame, timeout_s, allow_incomplete))
         assert list(waited_rows) == rows
-        if allow_incomplete:
+        if frame is main_frame:
             return {sale_asn_create._fold("PO005500-DE-1")}
+        assert frame is refreshed_frame
         return {sale_asn_create._fold(row["po_no"]) for row in rows}
 
     def fake_frame_with_selector(_context, selector, timeout_s):
@@ -1355,7 +1356,7 @@ def test_sale_asn_order_grid_retries_only_rows_missing_after_final_ok(monkeypatc
         (
             refreshed_frame,
             sale_asn_create.ORDER_GRID_SYNC_TIMEOUT_SECONDS,
-            False,
+            True,
         ),
     ]
     assert any("còn thiếu 1 PO" in message for message in logs)
