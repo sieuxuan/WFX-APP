@@ -58,8 +58,13 @@ def _remember_line_selection(
         "candidates": [dict(candidate) for candidate in candidates],
         "oc_refs": sorted(references),
     }
-    if len(candidates) == 1 and (member := candidates[0].get("_combined_member")):
-        bindings[member] = {"combined_into": source_row}
+    if len(candidates) == 1:
+        candidate = candidates[0]
+        members = candidate.get("_combined_members", ())
+        if member := candidate.get("_combined_member"):
+            members = (member,)
+        for member in members:
+            bindings[member] = {"combined_into": source_row}
 
 
 def _combined_line_owners(bindings: dict) -> dict[int, int]:

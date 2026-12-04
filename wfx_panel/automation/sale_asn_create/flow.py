@@ -116,6 +116,12 @@ def _confirm_pending_add(frame: Any, pending: _POAddUnconfirmed, separate: bool)
     return not _missing_order_rows([pending.row], {_line_group(item) for item in live_rows})
 
 
+def _next_uncombined_index(rows: Sequence[dict], start: int, bindings: dict) -> int:
+    while start < len(rows) and bindings.get(rows[start].get("source_row"), {}).get("combined_into"):
+        start += 1
+    return min(start, len(rows))
+
+
 def run_sale_asn_create(
     xpath: str,
     buyer: str,
@@ -197,7 +203,7 @@ def run_sale_asn_create(
                 draft.pop("unconfirmed_po", None)
                 po_index = min(len(rows), po_index + 1)
 
-            first_pending = po_index
+            first_pending = _next_uncombined_index(rows, po_index, bindings)
             if selected_po_candidates:
                 selected_row = dict(selected_po_row or {})
                 location = _row_label(selected_row)
@@ -216,17 +222,20 @@ def run_sale_asn_create(
                     selected_row,
                     selected_po_candidates,
                     log,
-                    final=selected_po_final,
+                    final=selected_po_final or (
+                        len(selected_po_candidates) == 1
+                        and bool(selected_po_candidates[0].get("_combined_is_last"))
+                    ),
                 )
                 if _line_group(selected_row) in separate_groups:
                     _remember_line_selection(bindings, selected_row, selected_po_candidates)
-                first_pending = min(len(rows), first_pending + 1)
+                first_pending = _next_uncombined_index(rows, first_pending + 1, bindings)
                 po_index = first_pending
                 if first_pending < len(rows):
                     location = f"Mở Add Order Details cho {_row_label(rows[first_pending])}"
                     popup_frame = _ensure_po_popup_for_next_row(
                         context,
-                        rows[:first_pending],
+                        _combined_order_rows(rows[:first_pending], bindings),
                         log,
                     )
             # Vòng lặp nằm hẳn trong guard: ngoài guard thì popup chưa được mở
@@ -236,7 +245,8 @@ def run_sale_asn_create(
                     if existing_form:
                         location = _row_label(rows[first_pending])
                         popup_frame = _ensure_po_popup_for_next_row(
-                            context, rows[:first_pending], log, main_frame=main_frame,
+                            context, _combined_order_rows(rows[:first_pending], bindings),
+                            log, main_frame=main_frame,
                         )
                     else:
                         _popup_page, popup_frame = _frame_with_selector(
@@ -246,7 +256,8 @@ def run_sale_asn_create(
                     row = _po_search_row(rows[index], rows)
                     po_index = index
                     location = _row_label(row)
-                    final_pending = index == len(rows) - 1
+                    next_index = _next_uncombined_index(rows, index + 1, bindings)
+                    final_pending = next_index == len(rows)
                     if _line_group(row) in separate_groups:
                         source_row = int(row["source_row"])
                         if bindings.get(source_row, {}).get("combined_into"):
@@ -254,17 +265,19 @@ def run_sale_asn_create(
                             continue
                         row["_separate_line"] = True
                         row["_used_line_selections"] = _used_line_selections(bindings, source_row)
-                        if not final_pending:
-                            next_row = rows[index + 1]
-                            if (
-                                next_row.get("source_row") == source_row + 1
-                                and _line_group(next_row) == _line_group(row)
-                                and source_row + 1 not in bindings
-                                and (qty := _decimal_or_none(next_row.get("qty"))) is not None
-                                and qty > 0
-                            ):
-                                row["_next_line_qty"] = qty
-                                row["_next_line_is_last"] = index == len(rows) - 2
+                        remaining = [
+                            item for item in rows[next_index:]
+                            if item.get("source_row") not in bindings
+                        ]
+                        quantities = {
+                            int(item["source_row"]): qty for item in remaining
+                            if _line_group(item) == _line_group(row)
+                            and (qty := _decimal_or_none(item.get("qty"))) is not None
+                            and qty > 0
+                        }
+                        if quantities:
+                            row["_remaining_group_quantities"] = quantities
+                            row["_remaining_group_is_last"] = len(quantities) == len(remaining)
                     _emit_stage_progress(
                         progress,
                         "po",
@@ -291,14 +304,10 @@ def run_sale_asn_create(
                             completed=index,
                             total=len(rows),
                         )
-                    po_index = index + 1
                     if _line_group(row) in separate_groups:
                         _remember_line_selection(bindings, row, candidates)
-                        final_pending = final_pending or (
-                            row.get("_next_line_is_last")
-                            and bindings.get(source_row + 1, {}).get("combined_into") == source_row
-                        )
-                    if not final_pending:
+                    po_index = _next_uncombined_index(rows, index + 1, bindings)
+                    if po_index < len(rows):
                         location = f"Mở Add Order Details cho {_row_label(rows[po_index])}"
                         popup_frame = _ensure_po_popup_for_next_row(
                             context,

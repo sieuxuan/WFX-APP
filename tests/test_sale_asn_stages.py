@@ -151,7 +151,7 @@ def test_adjacent_rows_use_one_combined_po_and_a_later_row_keeps_its_qty(
 
 
 @pytest.mark.parametrize("intervening_style", [None, "Other Pant"])
-def test_nonadjacent_rows_are_not_combined(monkeypatch, clock, intervening_style):
+def test_nonadjacent_rows_combine_only_for_the_same_po_and_style(monkeypatch, clock, intervening_style):
     rows = [
         {"source_row": 5, "po_no": "PO-123", "style_no": "Test Pant", "qty": "74"},
         {"source_row": 7, "po_no": "PO-123", "style_no": "Test Pant", "qty": "364"},
@@ -159,12 +159,56 @@ def test_nonadjacent_rows_are_not_combined(monkeypatch, clock, intervening_style
     if intervening_style:
         rows.insert(1, {**rows[0], "source_row": 6, "style_no": intervening_style})
     _wire_flow(monkeypatch, clock, _auto_add_po_with_frame_retry=po._auto_add_po_with_frame_retry)
-    monkeypatch.setattr(po, "_search_po", lambda *_a, **_k: [
-        {"po_no": "PO-123", "selection_value": "438", "dispatched_qty": "438"},
+    candidates = [
+        {"po_no": "PO-123", "style_no": "Test Pant", "selection_value": "438", "dispatched_qty": "438"},
+    ]
+    if intervening_style:
+        candidates.append({
+            "po_no": "PO-123", "style_no": intervening_style, "selection_value": "74", "dispatched_qty": "74",
+        })
+    monkeypatch.setattr(po, "_search_po", lambda _f, row, *, fields: [
+        item for item in candidates if "style" not in fields or item["style_no"] == row["style_no"]
     ])
-    monkeypatch.setattr(po, "_add_selected_po_candidates", lambda *_a, **_k: pytest.fail("Unexpected Add"))
+    added = []
+    monkeypatch.setattr(po, "_add_selected_po_candidates", lambda _f, _r, chosen, _l, *, final: added.append(
+        (chosen[0]["selection_value"], final),
+    ))
+    bindings = {}
+    assert _run(rows=rows, line_bindings=bindings)["code"] == "SALE_ASN_FORM_COMPLETED"
+    assert added == ([("438", False), ("74", True)] if intervening_style else [("438", True)])
+    assert bindings[7]["combined_into"] == 5
 
-    assert _run(rows=rows)["code"] == "SALE_ASN_PO_QTY_MISMATCH"
+
+@pytest.mark.parametrize("resume_combined_selection", [False, True])
+def test_five_excel_lines_can_use_one_wfx_line(monkeypatch, clock, resume_combined_selection):
+    rows = [
+        {"source_row": source, "po_no": "PO133202", "style_no": "GMOW15822", "qty": "1"}
+        for source in range(10, 15)
+    ]
+    candidates = [{**rows[0], "selection_value": "a", "dispatched_qty": "5"}]
+    if resume_combined_selection:
+        candidates.append({**candidates[0], "selection_value": "b"})
+    adds = []
+    bindings = {}
+    _wire_flow(monkeypatch, clock, _auto_add_po_with_frame_retry=po._auto_add_po_with_frame_retry)
+    monkeypatch.setattr(po, "_search_po", lambda *_a, **_k: candidates)
+    def add(_f, _r, chosen, _l, *, final):
+        adds.append((chosen[0]["selection_value"], final))
+
+    monkeypatch.setattr(po, "_add_selected_po_candidates", add)
+    monkeypatch.setattr(flow, "_add_selected_po_candidates", add)
+    result = _run(rows=rows, line_bindings=bindings)
+    if resume_combined_selection:
+        assert result["code"] == "SALE_ASN_PO_SELECTION_REQUIRED"
+        assert adds == []
+        result = _run(
+            rows=rows, line_bindings=bindings, selected_po_row=rows[0],
+            selected_po_candidates=[result["candidates"][0]],
+        )
+
+    assert result["code"] == "SALE_ASN_FORM_COMPLETED"
+    assert adds == [("a", True)]
+    assert all(bindings[source]["combined_into"] == 10 for source in range(11, 15))
 
 
 @pytest.mark.parametrize("separate", [False, True])

@@ -944,18 +944,37 @@ def test_two_exact_po_rows_matching_total_qty_are_added_without_style(monkeypatc
     assert picked == [[first, second]]
 
 
-def test_two_po_rows_with_no_qty_match_are_offered_without_style(monkeypatch):
+def test_two_po_rows_with_no_qty_match_are_offered_when_style_is_disabled(monkeypatch):
     first = _candidate(1, "FIRST", po_no="779", dispatched_qty="40")
     second = _candidate(2, "SECOND", po_no="779", dispatched_qty="50")
     searched, picked = _wire_auto_add(monkeypatch, {("po",): [first, second]})
 
-    added, candidates, reason = po._auto_add_po(PopupFrame(), _row(qty="100"), lambda _m: None)
+    added, candidates, reason = po._auto_add_po(
+        PopupFrame(), _row(qty="100"), lambda _m: None, search_fields=("po",),
+    )
 
     assert not added
     assert searched == [("po",)]
     assert candidates == [first, second]
     assert reason.startswith("qty_mismatch:")
     assert not picked
+
+
+def test_two_po_rows_with_distinct_styles_are_filtered_before_qty(monkeypatch):
+    first = _candidate(1, "FIRST", po_no="PO133138", style_no="BMOW17032", dispatched_qty="1")
+    second = _candidate(2, "SECOND", po_no="PO133138", style_no="BWOW17034", dispatched_qty="1")
+    searched, picked = _wire_auto_add(monkeypatch, {
+        ("po",): [first, second], ("po", "style"): [first, second],
+    })
+
+    added, selected, label = po._auto_add_po(
+        PopupFrame(), _row(po_no="PO133138", style_no="BMOW17032", qty="1"), lambda _m: None,
+    )
+
+    assert added and label == "PO + Style"
+    assert searched == [("po",), ("po", "style")]
+    assert selected == [first]
+    assert picked == [[first]]
 
 
 def test_more_than_two_related_po_rows_still_use_style(monkeypatch):

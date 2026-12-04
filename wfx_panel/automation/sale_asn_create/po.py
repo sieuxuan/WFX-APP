@@ -645,30 +645,38 @@ def _qty_subsets(
     return states
 
 
-def _combined_po_candidate(
+def _combined_po_candidates(
     row: dict, candidates: Sequence[dict], expected_qty: Decimal, *, searched_style: bool,
-) -> dict | None:
-    total_qty = expected_qty + row["_next_line_qty"]
+) -> list[dict]:
     wanted_po, wanted_style = _po_key(row.get("po_no")), _fold(row.get("style_no"))
     quantities = [
         _decimal_or_none(candidate.get("dispatched_qty"))
         for candidate in candidates
     ]
     if any(qty is None or qty <= 0 for qty in quantities):
-        return None
+        return []
     single_line_states = _qty_subsets(quantities, expected_qty)
     if single_line_states is None or expected_qty in single_line_states:
-        return None
-    matches = [
-        candidate
+        return []
+    totals = {}
+    total = expected_qty
+    for member, qty in row["_remaining_group_quantities"].items():
+        total += qty
+        totals[total] = member
+    return [
+        {
+            **candidate,
+            "_combined_members": [member for member in row["_remaining_group_quantities"] if member <= totals[qty]],
+            "_combined_is_last": bool(row.get("_remaining_group_is_last") and qty == total),
+        }
         for candidate, qty in zip(candidates, quantities, strict=True)
-        if qty == total_qty
+        if qty in totals
         and _po_reference_matches(candidate.get("po_no"), wanted_po)
-        and (searched_style or _order_style_matches(wanted_style, _fold(candidate.get("style_no"))))
+        and (
+            _order_style_matches(wanted_style, _fold(candidate.get("style_no")))
+            or (searched_style and not _fold(candidate.get("style_no")))
+        )
     ]
-    if len(matches) != 1:
-        return None
-    return {**matches[0], "_combined_member": int(row["source_row"]) + 1}
 
 
 def _po_reference(value: object) -> str:
@@ -727,6 +735,8 @@ def _auto_add_po(
     last: list[dict] = []
     label = ""
     expected_qty = _decimal_or_none(row.get("qty"))
+    group_quantities = row.get("_remaining_group_quantities", {})
+    wanted_style = _fold(row.get("style_no"))
     for field in enabled:
         exact: list[dict] = []
         related_add: list[dict] = []
@@ -791,7 +801,7 @@ def _auto_add_po(
                 last = exact + related_add
                 # Một PO gốc duy nhất đã đúng Qty thì vẫn thêm ngay, không để
                 # các dòng ADD làm mất đường nhanh cũ hoặc tạo mơ hồ giả.
-                needs_style = field == "po" and "style" in enabled and len(last) > 2
+                needs_style = field == "po" and "style" in enabled and len(last) > 1
                 if not needs_style and len(exact) == 1 and (
                     expected_qty is None
                     or _decimal_or_none(exact[0].get("dispatched_qty")) == expected_qty
@@ -821,37 +831,52 @@ def _auto_add_po(
                         f"khớp exact {row.get('po_no')}."
                     ),
                 )
+        if "style" in active_fields and wanted_style:
+            def compatible_style(item: dict) -> bool:
+                style = _fold(item.get("style_no"))
+                return not style or _order_style_matches(wanted_style, style)
+
+            last = [item for item in last if compatible_style(item)]
+            exact = [item for item in exact if compatible_style(item)]
+            related_add = [item for item in related_add if compatible_style(item)]
         _write_log(log, f"[SALE ASN] Dòng {row.get('source_row')}: {label} → {len(last)} kết quả.")
         if not last:
             # Mỗi lượt chỉ thêm điều kiện nên 0 kết quả không thể tăng lại.
             break
         two_valid_po_rows = field == "po" and len(last) == 2 and len(exact) + len(related_add) == 2
-        if two_valid_po_rows and expected_qty is None:
-            return False, last, "qty_unavailable:thiếu Qty file để đối chiếu hai dòng PO"
-        # Dòng WFX gộp hai dòng Excel vẫn cần xác nhận Style nếu Qty riêng chưa khớp.
-        check_combined_style = (
-            two_valid_po_rows and bool(row.get("_next_line_qty"))
-            and _unique_dispatched_qty_subset(last, expected_qty) is None
+        styles = {_fold(item.get("style_no")) for item in last} - {""}
+        style_needed = field == "po" and "style" in enabled and wanted_style and (
+            len(styles) > 1
+            or (styles and not any(_order_style_matches(wanted_style, style) for style in styles))
+            or (two_valid_po_rows and _unique_dispatched_qty_subset(last, expected_qty) is None)
         )
-        more_filters = field != enabled[-1] and (not two_valid_po_rows or check_combined_style)
-        if row.get("_next_line_qty") and expected_qty is not None and expected_qty > 0:
+        if two_valid_po_rows and expected_qty is None and not style_needed:
+            return False, last, "qty_unavailable:thiếu Qty file để đối chiếu hai dòng PO"
+        if style_needed and len(last) == 1:
+            continue
+        more_filters = field != enabled[-1] and (not two_valid_po_rows or style_needed)
+        if group_quantities and expected_qty is not None and expected_qty > 0:
             if field == "po" and "style" in enabled and len(last) == 1:
                 dispatched = _decimal_or_none(last[0].get("dispatched_qty"))
                 if dispatched is not None and dispatched != expected_qty:
                     continue
             if not more_filters or field == "style":
-                combined = _combined_po_candidate(
+                combined_matches = _combined_po_candidates(
                     row, last, expected_qty, searched_style="style" in active_fields,
                 )
-                if combined is not None:
-                    final_combined = final or bool(row.get("_next_line_is_last"))
+                if len(combined_matches) == 1:
+                    combined = combined_matches[0]
+                    members = combined["_combined_members"]
+                    source_rows = ", ".join(str(source) for source in (row.get("source_row"), *members))
                     _write_log(
                         log,
-                        f"[SALE ASN] Dòng {row.get('source_row')} + {combined['_combined_member']}: "
+                        f"[SALE ASN] Dòng {source_rows}: "
                         f"khớp một dòng WFX có Dispatched Qty {combined['dispatched_qty']}; thêm một lần.",
                     )
-                    _add_selected_po_candidates(frame, row, [combined], log, final=final_combined)
+                    _add_selected_po_candidates(frame, row, [combined], log, final=final or combined["_combined_is_last"])
                     return True, [combined], label
+                if combined_matches and not more_filters:
+                    return False, combined_matches, "ambiguous"
         if len(last) > 1 and more_filters and field != "style":
             continue
 
