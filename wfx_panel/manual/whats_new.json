@@ -1,5 +1,21 @@
 [
   {
+    "version": "1.2.2",
+    "date": "2026-12-04",
+    "highlights": [
+      {
+        "title": "Sale ASN khớp Qty theo từng dòng hoặc theo tổng PO + Style",
+        "body": "Ứng dụng ưu tiên khớp các dòng hàng riêng. Khi WFX có một dòng khớp tổng Qty của nhiều dòng Excel cùng PO và Style, ứng dụng thêm dòng tổng một lần và đối chiếu theo giá gốc trong Excel.",
+        "entry": "don-hang-sale-asn"
+      },
+      {
+        "title": "Sale ASN lọc theo Style trước khi yêu cầu chọn dòng",
+        "body": "Khi tìm một PO ra nhiều Style hoặc Qty chưa xác định được dòng, ứng dụng thử lọc theo Style nếu tiêu chí này được bật.",
+        "entry": "don-hang-sale-asn"
+      }
+    ]
+  },
+  {
     "version": "1.2.1",
     "date": "2026-12-03",
     "highlights": [

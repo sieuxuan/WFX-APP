@@ -5,10 +5,10 @@ from wfx_panel.version import APP_VERSION, DISPLAY_VERSION, RELEASE_TAG
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_public_version_is_1_2_1():
-    assert APP_VERSION == "1.2.1"
-    assert DISPLAY_VERSION == "1.2.1"
-    assert RELEASE_TAG == "v1.2.1"
+def test_public_version_is_1_2_2():
+    assert APP_VERSION == "1.2.2"
+    assert DISPLAY_VERSION == "1.2.2"
+    assert RELEASE_TAG == "v1.2.2"
 
 
 def test_windows_build_embeds_release_version():
