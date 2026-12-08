@@ -318,6 +318,97 @@ def test_run_records_the_new_owner_after_a_normal_login(
     assert result["code"] == "LOGGED_IN"
     assert result["session_user_id"] == "userA"
 
+_CLOSED_MESSAGE = "Target page, context or browser has been closed"
+
+
+def test_run_reports_chrome_closed_when_the_browser_closes_during_login(
+    monkeypatch, playwright_stub
+):
+    """Đóng Chrome giữa lúc đăng nhập không phải là WFX từ chối mật khẩu.
+
+    Trả ``LOGIN_FAILED`` ở đây làm app khóa bộ credential đang lưu
+    (``_rejected_credential``) dù mật khẩu hoàn toàn đúng.
+    """
+    page = FakePage()
+    _prepare_run(monkeypatch, playwright_stub, page, "login")
+
+    def closed(*_a, **_k):
+        raise session.PlaywrightError(_CLOSED_MESSAGE)
+
+    monkeypatch.setattr(session, "login", closed)
+
+    result = session.run("userA", "secretA", log=lambda _line: None)
+
+    assert result["ok"] is False
+    assert result["code"] == "CHROME_CLOSED"
+
+
+def test_run_reports_chrome_closed_when_the_page_closes_after_a_timeout(
+    monkeypatch, playwright_stub
+):
+    page = FakePage()
+    _prepare_run(monkeypatch, playwright_stub, page, "login")
+    calls: list[int] = []
+
+    def auth_surface(*_a):
+        calls.append(1)
+        if len(calls) == 1:
+            return "login"
+        raise session.PlaywrightError(_CLOSED_MESSAGE)
+
+    def slow(*_a, **_k):
+        raise session.PlaywrightTimeoutError("Timeout 45000ms exceeded.")
+
+    monkeypatch.setattr(session, "_wait_for_auth_surface", auth_surface)
+    monkeypatch.setattr(session, "login", slow)
+
+    result = session.run("userA", "secretA", log=lambda _line: None)
+
+    assert result["code"] == "CHROME_CLOSED"
+
+
+def test_run_keeps_login_timeout_when_the_delayed_check_fails(
+    monkeypatch, playwright_stub
+):
+    """Log thật: lượt chờ lại sau timeout văng lỗi và thành PANEL_ERROR."""
+    page = FakePage()
+    stopped = _prepare_run(monkeypatch, playwright_stub, page, "login")
+    calls: list[int] = []
+
+    def auth_surface(*_a):
+        calls.append(1)
+        if len(calls) == 1:
+            return "login"
+        raise session.PlaywrightError("Protocol error: Runtime.callFunctionOn")
+
+    def slow(*_a, **_k):
+        raise session.PlaywrightTimeoutError("Timeout 45000ms exceeded.")
+
+    monkeypatch.setattr(session, "_wait_for_auth_surface", auth_surface)
+    monkeypatch.setattr(session, "login", slow)
+
+    result = session.run("userA", "secretA", log=lambda _line: None)
+
+    assert result["code"] == "LOGIN_TIMEOUT"
+    assert "Timeout 45000ms" in result["message"]
+    assert stopped == [True]
+
+
+def test_run_still_reports_login_failed_for_other_errors(
+    monkeypatch, playwright_stub
+):
+    page = FakePage()
+    _prepare_run(monkeypatch, playwright_stub, page, "login")
+    monkeypatch.setattr(
+        session,
+        "login",
+        lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("boom")),
+    )
+
+    result = session.run("userA", "secretA", log=lambda _line: None)
+
+    assert result["code"] == "LOGIN_FAILED"
+
 
 def test_reopen_login_form_returns_false_when_wfx_keeps_the_session(
     monkeypatch,
@@ -415,6 +506,22 @@ def test_check_session_wraps_unexpected_errors(monkeypatch, playwright_stub):
 
     assert result["code"] == "SESSION_CHECK_FAILED"
     assert "RuntimeError" in result["message"]
+
+
+def test_check_session_reports_chrome_closed_when_the_browser_closes(
+    monkeypatch, playwright_stub
+):
+    page = FakePage()
+    playwright_stub(page)
+    monkeypatch.setattr(
+        session,
+        "_session_is_active",
+        lambda _p: (_ for _ in ()).throw(session.PlaywrightError(_CLOSED_MESSAGE)),
+    )
+
+    result = session.check_session(log=lambda _line: None)
+
+    assert result["code"] == "CHROME_CLOSED"
 
 
 @pytest.mark.parametrize("action", [session.check_session, session.run])
@@ -1235,6 +1342,22 @@ def test_flow_a14_rejected_credentials_stop_the_auto_relogin_loop(tmp_path):
     # Chỉ đúng MỘT lần gửi credential sang WFX cho cả hai cú bấm.
     assert len([call for call in login.calls if call[0] == "run"]) == 1
     assert "Cài đặt" in second["message"]
+
+
+def test_flow_a14b_closing_chrome_during_relogin_keeps_the_password(tmp_path):
+    """Chrome đóng giữa lượt tự đăng nhập không phải là sai mật khẩu."""
+    login = FakeLogin(session_alive=True)
+    api, _ = make_api(tmp_path, login, user_id="userA", password="secretA")
+    login.run_results = [
+        {"ok": False, "code": "CHROME_CLOSED", "message": "đã đóng"},
+    ]
+
+    api._run(
+        "open_module",
+        lambda: {"ok": False, "code": "NOT_LOGGED_IN", "message": "hết phiên"},
+    )
+
+    assert api._rejected_credential is None
 
 
 def test_flow_a15_saving_the_account_again_re_enables_auto_relogin(tmp_path):

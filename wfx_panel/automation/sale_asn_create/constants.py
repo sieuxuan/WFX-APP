@@ -152,6 +152,19 @@ SHIPPING_FIELDS = (
 )
 
 
+# Destination viết tắt trong file -> tên country trên WFX. Khóa đã bỏ dấu chấm,
+# khoảng trắng và viết hoa. Chỉ dùng khi WFX không có option exact của giá trị
+# gốc, nên option `USA` có sẵn trên WFX vẫn được ưu tiên.
+DESTINATION_COUNTRY_ALIASES = {
+    "USA": "United States",
+    "US": "United States",
+    "UNITEDSTATESOFAMERICA": "United States",
+    "AMERICA": "United States",
+    "UK": "United Kingdom",
+    "GREATBRITAIN": "United Kingdom",
+}
+DESTINATION_SELECTORS = frozenset({"#Cell_DestinationCountry", "#Cell_FinalDestination"})
+
 SHIPPING_FIELD_LABELS = {
     "#Cell_InvoiceNo": "Invoice No.",
     "#Cell_InvoiceDate": "Invoice Date",

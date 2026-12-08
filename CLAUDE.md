@@ -145,7 +145,10 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
 - Khi WFX đã từ chối đúng bộ User ID + mật khẩu đang lưu (`LOGIN_FAILED`), app
   không được tự đăng nhập lại bằng đúng bộ đó nữa cho tới khi người dùng lưu
   credential mới hoặc chủ động bấm đăng nhập. Mỗi lần thử lại là một lần nhập
-  sai trên WFX và đủ nhiều thì tài khoản bị khóa.
+  sai trên WFX và đủ nhiều thì tài khoản bị khóa. Trình duyệt/tab bị đóng giữa
+  lúc đăng nhập hoặc kiểm tra phiên (`Target page, context or browser has been
+  closed`) phải trả `CHROME_CLOSED`, không phải `LOGIN_FAILED`/
+  `SESSION_CHECK_FAILED`, để không khóa nhầm mật khẩu đúng.
 - Kết quả gửi sang UI phải kèm `method` của flow sinh ra nó. Kiểm tra nền
   (`maintain_session`) thất bại chỉ được đổi trạng thái phiên, dòng trạng thái và ghi
   đúng một dòng `jobs.json`; không được ép mở sheet Tài khoản đang bị khóa
@@ -1007,8 +1010,11 @@ Các workflow riêng hiện có:
   thì bỏ qua có warning. Shipping Mode sinh Port of Loading/Delivery Terms:
   AIR → `HAN - Hanoi`/`FCA HANOI, VIET NAM`; SEA → `HPH - Haiphong`/
   `FOB HAIPHONG, VIETNAM`; COURIER → `HAN - Hanoi`/`EXW`. Field Shipping Info
-  không có option tương ứng được bỏ qua có warning. Nếu Country Of Destination
-  không khớp vì WFX dùng tên quốc gia đầy đủ, phải giữ nguyên Final Destination
+  không có option tương ứng được bỏ qua có warning. Destination viết tắt
+  (`USA`/`US`/`UK`…, bảng `DESTINATION_COUNTRY_ALIASES`) thử giá trị gốc trước,
+  không có option exact mới thử tên quốc gia đầy đủ; Final Destination dùng đúng
+  tên Country đã được nhận. Nếu Country Of Destination
+  vẫn không khớp, phải giữ nguyên Final Destination
   theo giá trị mặc định ban đầu; không được đổi riêng Final Destination. Luồng
   luôn dừng trước Save để user kiểm tra trên WFX.
   Sau bốn bước tạo, task cuối `Check giá / Qty` tự mở Shipment Details rồi map
@@ -1234,13 +1240,6 @@ Các workflow riêng hiện có:
   `Automation không trả về mô tả chi tiết`.
 - Background flush phải nhận endpoint đã resolve tại thời điểm lên lịch. Không
   được resolve lại `DEFAULT_WEBHOOK_URL` bên trong thread chạy trễ, vì có thể
-- MỖI lượt chạy qua `_run()` gửi ĐÚNG MỘT event kèm log: lỗi reportable là
-  `automation_error`, mọi lượt còn lại (thành công, lỗi nghiệp vụ, Stop) là
-  `run_log` (`_report_run_log`: method/label/module, `ok`, code, message đã
-  redaction, Run ID, thời gian, `failed_stage` khi hỏng, `request_keys` chỉ
-  TÊN key, tài khoản, máy, `log_tail`). Chỉ lượt THÀNH CÔNG của
-  `SILENT_SUCCESS_RUN_LOG_METHODS` (`maintain_session`) không gửi. Outbox giữ
-  tối đa 300 event và khi đầy bỏ `run_log` cũ nhất trước lỗi/báo lỗi.
   làm payload test bị gửi sang production sau khi monkeypatch/config được hoàn
   nguyên.
 - Pytest phải có autouse fixture tắt `DEFAULT_WEBHOOK_URL` và xoá override
