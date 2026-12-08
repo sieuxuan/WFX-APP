@@ -7,6 +7,16 @@
         "title": "Sale ASN tự thêm các dòng trùng số lượng",
         "body": "Khi các dòng Excel cùng PO và Style khớp số lượng từng dòng trên WFX, ứng dụng có thể thêm cả nhóm trong một lượt và giữ dữ liệu riêng của từng dòng. Nếu cần chọn thủ công, ứng dụng kiểm tra tổng Dispatched Qty trước khi thêm.",
         "entry": "don-hang-sale-asn"
+      },
+      {
+        "title": "Đóng trình duyệt khi đăng nhập không còn khóa mật khẩu",
+        "body": "Nếu trình duyệt làm việc bị đóng giữa lúc đăng nhập, ứng dụng hiểu đúng là trình duyệt đã đóng, tự mở lại và thử lại một lần, thay vì coi mật khẩu đang lưu là sai.",
+        "entry": "bat-dau-dang-nhap"
+      },
+      {
+        "title": "Sale ASN nhận Destination viết tắt",
+        "body": "Destination ghi tắt như USA hoặc US được tự chọn đúng quốc gia United States trên WFX khi WFX không có lựa chọn viết tắt đó.",
+        "entry": "don-hang-sale-asn"
       }
     ]
   },
