@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-08",
+    "highlights": [
+      {
+        "title": "Hủy GDN và GDI hàng loạt",
+        "body": "Module GDN mới hủy nhiều GDN cùng GDI tương ứng theo Site và khoảng số GDN, qua tất cả các trang. Ứng dụng tự xác nhận, điền lý do và bỏ qua chứng từ đã hủy.",
+        "entry": "don-hang-gdn-cancel"
+      },
+      {
+        "title": "Tự kết nối lại khi trình duyệt phản hồi chậm",
+        "body": "Khi trình duyệt làm việc phản hồi chậm, ứng dụng tự thử kết nối lại một lần và giữ nguyên các tab đang mở.",
+        "entry": "bat-dau-trinh-duyet"
+      },
+      {
+        "title": "Báo lỗi gọn hơn, không cần xem log",
+        "body": "Lịch sử hoạt động chỉ còn danh sách tác vụ. Nhật ký kỹ thuật được gửi tự động cho nhóm hỗ trợ; khi gặp lỗi, chỉ cần bấm Báo lỗi.",
+        "entry": "su-co-lich-su"
+      }
+    ]
+  },
+  {
     "version": "1.2.2",
     "date": "2026-12-04",
     "highlights": [
