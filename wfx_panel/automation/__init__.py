@@ -127,6 +127,10 @@ from wfx_panel.automation.dispatch import (  # noqa: F401
     reload_dispatch_workbook,
     run_gdn_dispatch,
 )
+from wfx_panel.automation.gdn_cancel import (  # noqa: F401
+    prepare_gdn_cancel,
+    run_gdn_cancel,
+)
 from wfx_panel.automation.grn import (  # noqa: F401
     continue_grn_receipt,
     finalize_grn_receipt,
@@ -327,6 +331,8 @@ __all__ = [
     'run',
     'run_gdn_dispatch',
     'reset_menu_route_cache',
+    'prepare_gdn_cancel',
+    'run_gdn_cancel',
     'scan_catalog_folders',
     'scan_catalog_files',
     'inspect_active_costing',

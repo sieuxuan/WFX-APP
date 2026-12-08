@@ -21,6 +21,7 @@ function handleResult(result, method = result?.method) {
   if (result.code?.startsWith?.("GDN_")) {
     finishGdnProgress(result);
   }
+  if (result.code === "GDN_CANCEL_READY") renderGdnCancelSites(result);
   if (result.code === "SALE_ASN_BUYERS_SCANNED") {
     renderSaleAsnBuyers(result.buyers);
   }
@@ -190,7 +191,7 @@ async function call(method, ...args) {
     ? COLOR_REPORT_BATCH_WATCHDOG_MS
     : (["export_report_excel", "export_payment_request"].includes(method)
     ? REPORT_CALL_WATCHDOG_MS
-    : (method === "run_gdn_dispatch"
+    : (method === "run_gdn_dispatch" || method === "run_gdn_cancel"
       ? LONG_CALL_WATCHDOG_MS
       : CALL_WATCHDOG_MS));
   const timeout = new Promise((resolve) => {

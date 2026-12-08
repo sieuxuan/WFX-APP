@@ -1068,6 +1068,22 @@ Các workflow riêng hiện có:
   Khi copy sheet giữa hai workbook, phải tạo merged range trước rồi mới phục hồi style từng ô để không mất border/
   khung report do WFX xuất; style của row/column dimension phải được ánh xạ lại
   theo thuộc tính, không được mang nguyên style index từ workbook nguồn sang.
+- `GDN`: module riêng cho Cancel GDN/GDI. Tải Site từ Search
+  `mnuGDNSearch` (`wfx_StockGDISearch.aspx?Type=GDNList`), bỏ `chk_6`
+  (GDI Date) và `chk_8` (GDN Date). Bắt buộc Site và đủ From/To cùng tiền tố,
+  From ≤ To. Điền `txtFromGDNNum`, tick `chk_7`, rồi điền `txtToGDNNum`: WFX
+  bỏ tick nếu cả hai ô trống và onclick checkbox xóa ô To. Nhận cả route Search
+  trực tiếp `wfx_StockGDISearch.aspx?Type=GDNList`. Chọn All của `chkStatus`, đọc lại cả hai đầu
+  khoảng rồi mới Search. Quét tất cả trang trước khi hủy; chỉ nhận GDN đúng
+  khoảng và GDI trong cùng hàng/nhóm rowspan. Mỗi dòng mở GDNView → Cancel GDN
+  → tự OK → `frameStockGDNView`/`txtRemarks=x` → OK; sau đó GDIView → Cancel GDI
+  → tự OK → `frameStockGDIView`/`txtRemarks=x` → OK. GDI có thể tự đóng cửa sổ.
+  Xác nhận GDN có `clsDeleted`, GDI có Status Cancel/Cancelled; làm mới List
+  qua form action với `FromGDNView=1` và giữ Page hiện tại (reload thường giữ
+  dữ liệu cũ). Bỏ qua chứng từ đã hủy; GDI dùng chung chỉ hủy sau GDN cuối.
+  Chỉ handler gắn riêng cho popup đích được tự xác nhận dialog; không đổi
+  listener chung của trình duyệt. Stop chờ đoạn ghi/xác nhận xong rồi dừng,
+  báo riêng số GDN/GDI đã xác nhận. Không tự retry khi chưa rõ kết quả ghi.
 - `(GDN) Dispatch`: UI phải cảnh báo và bắt user xác nhận GRN nhập kho thành
   phẩm đã hoàn tất ít nhất 15 phút trước khi Submit. Flow nhận một Invoice GRN,
   mở report `BuyerDispatchOrder_Invoice`, điền `Doc No.`, chờ report load thật,

@@ -248,6 +248,32 @@ class ModulesController:
             {"module_id": "gdn_dispatch"},
         )
 
+    def prepare_gdn_cancel(self) -> dict:
+        panel = self._panel
+        return panel._run(
+            "prepare_gdn_cancel",
+            lambda: panel._login.prepare_gdn_cancel(panel._log),
+            {"module_id": "gdn"},
+        )
+
+    def run_gdn_cancel(self, site: str, first: str, last: str) -> dict:
+        panel = self._panel
+        from wfx_panel.automation.gdn_cancel import validate_range
+
+        site = str(site or "").strip()
+        first, last = str(first or "").strip().upper(), str(last or "").strip().upper()
+        try:
+            validate_range(site, first, last)
+        except ValueError as error:
+            return {"ok": False, "code": "GDN_CANCEL_INPUT_INVALID", "message": str(error)}
+        return panel._run(
+            "run_gdn_cancel",
+            lambda: panel._login.run_gdn_cancel(
+                site, first, last, panel._log, panel._progress_for("run_gdn_cancel")
+            ),
+            {"module_id": "gdn"},
+        )
+
     def open_gdn_status(self) -> dict:
         """Mở EDI BuyerOrderDispatch để kiểm tra package, không submit lại."""
         panel = self._panel

@@ -434,6 +434,33 @@
           </section>
         </div>
 
+        <div class="special-module-workspace" data-module-view="gdn" hidden>
+          <section class="oc-upload-card">
+            <div class="special-section-heading">
+              <strong>Cancel GDN</strong>
+              <button type="button" class="module-secondary-button" data-module-action="gdn-cancel-prepare">Tải lại Site</button>
+            </div>
+            <label class="module-multi-filter-field">
+              <span>Site</span>
+              <select class="gdn-cancel-site" aria-label="Site hủy GDN"><option value="">Chọn Site từ WFX</option></select>
+            </label>
+            <div class="module-multi-filter-grid">
+              <label class="module-multi-filter-field">
+                <span>GDN No. · From</span>
+                <input class="gdn-cancel-from" type="text" autocomplete="off" placeholder="D-PSW-26-25836" aria-label="GDN From" />
+              </label>
+              <label class="module-multi-filter-field">
+                <span>GDN No. · To</span>
+                <input class="gdn-cancel-to" type="text" autocomplete="off" placeholder="D-PSW-26-25851" aria-label="GDN To" />
+              </label>
+            </div>
+            <small class="module-action-hint">Tự bỏ GDI Date, GDN Date và chọn tất cả trạng thái. Lý do hủy: x.</small>
+            <button type="button" class="module-danger-button gdn-cancel-submit" data-module-action="gdn-cancel-run" disabled>Cancel GDN + GDI</button>
+            <small class="module-action-hint gdn-cancel-hint">Chọn Site và nhập đủ From, To cùng tiền tố GDN.</small>
+            <small class="module-action-hint">Hủy GDN rồi GDI cùng dòng, qua tất cả trang. Bấm Stop ở thanh dưới để dừng sau thao tác đang ghi.</small>
+          </section>
+        </div>
+
         <div class="special-module-workspace dispatch-workspace" data-module-view="gdn_dispatch" hidden>
           <section class="oc-upload-card dispatch-card">
             <div class="dispatch-warning" role="note" aria-label="Điều kiện trước khi tạo GDN Dispatch">

@@ -64,6 +64,9 @@ function openModulePage(moduleId) {
     hideRmpoResults();
   } else if (module.kind === "grn_receipt") {
     resetGrnReceipt();
+  } else if (module.kind === "gdn") {
+    syncGdnCancelAction();
+    if (!busy) runSelectedModuleAction("prepare_gdn_cancel");
   } else if (module.kind === "reports") {
     showReportList();
   } else if (module.kind === "sample") {

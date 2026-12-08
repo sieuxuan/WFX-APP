@@ -212,6 +212,12 @@ Xuất Order Details ra Excel và điền lại Order Qty theo PO, màu và size
 
 Dùng để làm gì Xuất bảng Order Details của Blanket GMPO sang Excel để chỉnh số lượng theo PO, màu và size. Các bước Mở bảng Order Details của Blanket GMPO trong trình duyệt làm việc. Vào module GMPO và bấm Xuất Excel GMPO . Chọn nơi lưu file Excel. Sửa các ô màu xanh trong cột Order Qty của từng size. Excel tự tính lại Total Qty . Ô trống giữ số lượng gốc. Nhập 0 nếu muốn điền số lượng bằng 0. Sau đó lưu file. Mở lại đúng tab Blanket GMPO và bấm Nhập Order Qty . Chọn file Excel đã chỉnh. Kiểm tra số lượng và Total Qty trên WFX, sau đó bấm Save trên WFX. Lưu ý Lưu ý Giữ nguyên tên cột và thông tin nhận diện dòng trong file. Price và Total Value dùng để đối chiếu. GMPO dạng Packing Kit hỗ trợ xuất Excel. Gặp lỗi thì sao Gặp lỗi thì sao Nếu số lượng đã thay đổi trên WFX, hãy xuất lại Excel từ đúng đơn. Nếu WFX báo chỉ điền được một phần, kiểm tra các ô đã điền trên WFX trước khi lưu hoặc nhập lại.
 
+### GDN · Cancel GDN và GDI
+
+Hủy GDN rồi GDI cùng dòng theo Site và khoảng GDN, có Stop.
+
+Dùng để làm gì Hủy nhiều GDN và GDI tương ứng theo Site và khoảng số GDN. App tự xác nhận và điền lý do x . Các bước Mở module GDN . App tải danh sách Site từ WFX. Chọn đúng Site . Nếu danh sách chưa có, bấm Tải lại Site . Nhập đủ GDN No. · From và GDN No. · To . Bấm Cancel GDN + GDI . Theo dõi thanh dưới. App hủy GDN trước, rồi hủy GDI cùng dòng, qua tất cả trang. Khi cần dừng, bấm Stop . App chờ thao tác đang ghi xong rồi dừng. Ví dụ: chọn GIAO THUY WAREHOUSE , From D-PSW-26-25836 , To D-PSW-26-25851 . App tự bỏ tích GDI Date , GDN Date , chọn All trạng thái và bấm Search . Hai đầu khoảng phải cùng tiền tố, From không lớn hơn To. Lưu ý Chỉ chạy với Site và khoảng GDN bạn thực sự muốn hủy. Sau khi hủy, GDN chuyển đỏ và GDI có Status Cancelled . Chứng từ đã hủy được bỏ qua khi chạy lại. Nếu nhiều GDN dùng chung GDI, app chờ xử lý GDN cuối rồi mới hủy GDI đó. Gặp lỗi thì sao Nếu app chưa xác nhận được kết quả hoặc bạn đã bấm Stop, kiểm tra chứng từ đang làm trên WFX trước khi tiếp tục. Một GDN có thể đã hủy trong khi GDI chưa hủy. App báo riêng số GDN và GDI đã xác nhận; không tự chạy lại thao tác chưa rõ kết quả. GDN_CANCEL_INPUT_INVALID : kiểm tra Site và đủ hai đầu khoảng. GDN_CANCEL_FAILED : xem trạng thái chứng từ và thông báo WFX. GDN_CANCEL_UNCONFIRMED : kiểm tra GDN đỏ và Status Cancelled của GDI trước khi chạy tiếp.
+
 ### (GDN) Dispatch
 
 Tạo Dispatch từ Invoice GRN sau thời gian chờ bắt buộc.
@@ -410,6 +416,9 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `FILTER_RESULTS_NOT_READY` | Kết quả lọc chưa ổn định | Chờ bảng tải xong rồi tìm lại. |
 | `FILTER_VALUE_NOT_CONFIRMED` | WFX chưa nhận giá trị ô lọc | Mở lại ô lọc rồi nhập lại. |
 | `FLOATING_FILTER_NOT_READY` | Chưa bật được ô lọc trên bảng | Chờ WFX tải xong bảng rồi thử lại. |
+| `GDN_CANCEL_FAILED` | Cancel GDN/GDI đã dừng | Kiểm tra chứng từ đang làm và thông báo WFX. Tải lại Site trước khi tiếp tục. |
+| `GDN_CANCEL_INPUT_INVALID` | Khoảng GDN chưa hợp lệ | Chọn Site và nhập đủ From, To cùng tiền tố; From không lớn hơn To. |
+| `GDN_CANCEL_UNCONFIRMED` | Chưa xác nhận kết quả hủy GDN/GDI | Kiểm tra GDN màu đỏ và Status Cancelled của GDI trên WFX trước khi chạy lại. |
 | `GDN_DISPATCH_FAILED` | Không thể hoàn tất (GDN) Dispatch | Mở Log kỹ thuật, kiểm tra report và EDI Production Order rồi thử lại. |
 | `GDN_DISPATCH_UNSUPPORTED` | Phiên bản chưa hỗ trợ (GDN) Dispatch | Cập nhật WFX Smart lên bản mới nhất rồi thử lại. |
 | `GDN_EDI_NOT_READY` | EDI Production Order chưa sẵn sàng | Chờ WFX tải xong và kiểm tra quyền EDI Production Order. |

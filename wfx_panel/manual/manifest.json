@@ -454,6 +454,19 @@
           }
         },
         {
+          "id": "don-hang-gdn-cancel",
+          "title": "GDN · Cancel GDN và GDI",
+          "summary": "Hủy GDN rồi GDI cùng dòng theo Site và khoảng GDN, có Stop.",
+          "file": "05-don-hang/gdn-cancel.md",
+          "keywords": ["gdn", "gdi", "cancel", "hủy", "site", "remarks"],
+          "covers": {
+            "modules": ["gdn"],
+            "actions": ["gdn-cancel-prepare", "gdn-cancel-run"],
+            "settings": [],
+            "errors": ["GDN_CANCEL_INPUT_INVALID", "GDN_CANCEL_FAILED", "GDN_CANCEL_UNCONFIRMED"]
+          }
+        },
+        {
           "id": "don-hang-gdn-dispatch",
           "title": "(GDN) Dispatch",
           "summary": "Tạo Dispatch từ Invoice GRN sau thời gian chờ bắt buộc.",
