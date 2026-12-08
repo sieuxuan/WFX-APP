@@ -43,6 +43,31 @@ DIVISION_MENU_WAIT_SECONDS = 2
 DIVISION_CLICK_TIMEOUT_MS = 2_000
 LOGIN_PAGE_TIMEOUT_MS = 45_000
 AUTH_SURFACE_WAIT_SECONDS = 15
+CHROME_CLOSED_MESSAGE = "Trình duyệt làm việc đã đóng."
+_BROWSER_CLOSED_MARKERS = (
+    "target page, context or browser has been closed",
+    "browser has been closed",
+    "target closed",
+    "connection closed",
+)
+
+
+def _is_browser_closed_error(exc: BaseException, page: Page | None = None) -> bool:
+    """Lỗi do người dùng đóng trình duyệt/tab, không phải do WFX hay mật khẩu.
+
+    Phân biệt rõ để không trả ``LOGIN_FAILED`` (khóa credential đang lưu) hoặc
+    ``SESSION_CHECK_FAILED`` khi thực chất chỉ là Chrome đã đóng.
+    """
+    message = str(exc).casefold()
+    if any(marker in message for marker in _BROWSER_CLOSED_MARKERS):
+        return True
+    if page is not None:
+        try:
+            if page.is_closed():
+                return True
+        except Exception:
+            return False
+    return False
 
 
 def login(
@@ -439,6 +464,9 @@ def check_session(log: Callable[[str], None] = print) -> dict[str, Any]:
     except CDPConnectTimeout as exc:
         return _result(False, "CDP_CONNECT_TIMEOUT", str(exc), failed_stage="connect_browser")
     except Exception as exc:
+        if _is_browser_closed_error(exc):
+            _write_log(log, f"[SESSION] {type(exc).__name__}: {exc}")
+            return _result(False, "CHROME_CLOSED", CHROME_CLOSED_MESSAGE)
         return _result(False, "SESSION_CHECK_FAILED", f"{type(exc).__name__}: {exc}")
     finally:
         if playwright is not None:
@@ -653,7 +681,18 @@ def run(
     except CDPConnectTimeout as exc:
         return _result(False, "CDP_CONNECT_TIMEOUT", str(exc), failed_stage="connect_browser")
     except PlaywrightTimeoutError as exc:
-        if page is not None and _wait_for_auth_surface(page, 10) == "session":
+        try:
+            delayed_surface = (
+                _wait_for_auth_surface(page, 10) if page is not None else "unknown"
+            )
+        except Exception as wait_error:
+            # Lỗi trong nhánh xử lý timeout không được thoát khỏi run(): trước
+            # đây nó thành PANEL_ERROR và mất luôn lý do timeout ban đầu.
+            _write_log(log, f"[SESSION] {type(wait_error).__name__}: {wait_error}")
+            if _is_browser_closed_error(wait_error, page):
+                return _result(False, "CHROME_CLOSED", CHROME_CLOSED_MESSAGE)
+            delayed_surface = "unknown"
+        if delayed_surface == "session":
             _write_log(
                 log,
                 "[SESSION] WFX phản hồi trễ nhưng đã xác nhận đăng nhập.",
@@ -676,6 +715,10 @@ def run(
     except Exception as exc:
         message = f"{type(exc).__name__}: {exc}"
         _write_log(log, message)
+        if _is_browser_closed_error(exc, page):
+            # Không phải WFX từ chối mật khẩu: trả LOGIN_FAILED ở đây sẽ làm app
+            # khóa nhầm bộ credential đang lưu.
+            return _result(False, "CHROME_CLOSED", CHROME_CLOSED_MESSAGE)
         return _result(False, "LOGIN_FAILED", message)
     finally:
         # Chỉ ngắt Playwright; Chrome là tiến trình độc lập và tiếp tục chạy.

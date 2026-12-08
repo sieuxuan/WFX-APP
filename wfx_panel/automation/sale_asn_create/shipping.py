@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -14,6 +15,8 @@ from wfx_panel.automation._common import (
     _write_log,
 )
 from wfx_panel.automation.sale_asn_create.constants import (
+    DESTINATION_COUNTRY_ALIASES,
+    DESTINATION_SELECTORS,
     PORT_OF_LOADING_SELECTOR,
     PORT_OF_LOADING_SELECTORS,
     SHIPPING_FIELD_LABELS,
@@ -24,6 +27,16 @@ from wfx_panel.automation.sale_asn_create.errors import _shipping_warning
 from wfx_panel.automation.sale_asn_create.form import _set_control
 from wfx_panel.automation.sale_asn_create.values import _date_for_wfx
 from wfx_panel.automation.session import _division_state_for_page
+
+
+def _destination_candidates(value: str) -> list[str]:
+    """Giá trị gốc trước, sau đó tên country đầy đủ nếu là dạng viết tắt."""
+    original = str(value or "").strip()
+    key = re.sub(r"[\s.]+", "", original).upper()
+    alias = DESTINATION_COUNTRY_ALIASES.get(key)
+    if alias and alias.casefold() != original.casefold():
+        return [original, alias]
+    return [original]
 
 
 def _fill_shipping(
@@ -48,12 +61,10 @@ def _fill_shipping(
     shipping_values = {**first_row, **mapped, "consignor_address": consignor_address}
     destination_is_blank = not str(shipping_values.get("destination") or "").strip()
     destination_country_confirmed: bool | None = None
+    confirmed_destination = ""
     for selector, key, mode in SHIPPING_FIELDS:
         label = SHIPPING_FIELD_LABELS.get(selector, selector)
-        if destination_is_blank and selector in {
-            "#Cell_DestinationCountry",
-            "#Cell_FinalDestination",
-        }:
+        if destination_is_blank and selector in DESTINATION_SELECTORS:
             # Destination không bắt buộc.  Khi file để trống, giữ nguyên các
             # giá trị WFX khởi tạo thay vì xóa/đổi một nửa cặp country/final.
             continue
@@ -84,18 +95,37 @@ def _fill_shipping(
             if selector == PORT_OF_LOADING_SELECTOR
             else (selector,)
         )
+        if selector == "#Cell_FinalDestination" and confirmed_destination:
+            # Final Destination dùng đúng tên Country vừa được WFX nhận.
+            candidates = [confirmed_destination]
+        elif selector in DESTINATION_SELECTORS:
+            candidates = _destination_candidates(value)
+        else:
+            candidates = [value]
         results: list[dict[str, Any]] = []
         exception_reason = ""
-        for target in targets:
-            try:
-                result = _set_control(frame, target, value, mode, timeout_s=6)
-            except (PlaywrightError, PlaywrightTimeoutError) as error:
-                exception_reason = _first_line(error)
-                continue
-            results.append(result)
-            if result.get("ok"):
-                _wait(frame, 150)
-        field_confirmed = any(result.get("ok") for result in results)
+        field_confirmed = False
+        for candidate in candidates:
+            for target in targets:
+                try:
+                    result = _set_control(frame, target, candidate, mode, timeout_s=6)
+                except (PlaywrightError, PlaywrightTimeoutError) as error:
+                    exception_reason = _first_line(error)
+                    continue
+                results.append(result)
+                if result.get("ok"):
+                    _wait(frame, 150)
+            if any(result.get("ok") for result in results):
+                field_confirmed = True
+                if candidate != value:
+                    _write_log(
+                        log,
+                        f'[SALE ASN] {label}: WFX không có "{value}", '
+                        f'đã chọn "{candidate}".',
+                    )
+                if selector == "#Cell_DestinationCountry":
+                    confirmed_destination = candidate
+                break
         if selector == "#Cell_DestinationCountry":
             destination_country_confirmed = field_confirmed
         if field_confirmed:

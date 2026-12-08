@@ -165,9 +165,10 @@ cảnh báo trong thẻ kết quả để bạn bổ sung thủ công trước k
 `Shipment Mode` trước, sau đó điền Port of Loading vào cả trường WFX có sẵn:
 `AWB Loading Port` và `BL Mother Loading Port`. Chỉ cần một trường tồn tại và
 nhận giá trị là bước này thành công. `Notify 1` được giữ nguyên để bạn tự chọn
-khi cần. Nếu `Country Of Destination` không có lựa chọn khớp vì WFX dùng tên
-quốc gia đầy đủ, ứng dụng giữ nguyên `Final Destination` theo giá trị mặc định
-của `Country Of Destination`; không đổi riêng `Final Destination`.
+khi cần. Destination viết tắt như `USA` hoặc `US` được tự đổi sang tên quốc gia
+đầy đủ `United States` khi WFX không có lựa chọn đúng chữ viết tắt đó. Nếu `Country Of Destination` vẫn không có lựa chọn khớp, ứng dụng
+giữ nguyên `Final Destination` theo giá trị mặc định của `Country Of
+Destination`; không đổi riêng `Final Destination`.
 
 ### Bỏ Add PO và làm tiếp từ chứng từ đang mở
 
