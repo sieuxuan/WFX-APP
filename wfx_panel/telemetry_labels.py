@@ -309,6 +309,7 @@ ERROR_CODE_INFO = {
     'SAMPLE_FILES_UNSUPPORTED': ('Bản này chưa hỗ trợ kiểm tra file Sample', 'Cập nhật WFX Smart lên bản mới nhất rồi thử lại.'),
     'SAMPLE_FILE_SEARCH_FAILED': ('Không thể đọc kết quả Sample để kiểm tra file', 'Mở lại Sample List, chờ bảng tải xong rồi thử lại.'),
     'SAMPLE_FILE_OPEN_FAILED': ('Không thể mở Style từ kết quả Sample', 'Tìm lại Sample và kiểm tra Style Code trên WFX.'),
+    'CDP_CONNECT_TIMEOUT': ('Không thể kết nối trình duyệt làm việc', 'Kiểm tra cửa sổ trình duyệt rồi bấm Kiểm tra lại.'),
     'SESSION_CHECK_FAILED': ('Không thể kiểm tra phiên WFX', 'Kiểm tra trình duyệt làm việc và đăng nhập lại.'),
     'SUPPLIER_MASTER_NOT_READY': ('Supplier Master chưa sẵn sàng', 'Chờ Supplier List và Category tải xong rồi thử lại.'),
     'SUPPLIER_OPEN_FAILED': ('Không thể mở Supplier List', 'Kiểm tra quyền Supplier và menu WFX.'),

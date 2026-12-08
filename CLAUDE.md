@@ -121,6 +121,10 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   từng bước ghi dữ liệu và không lặp vô hạn. Các probe chỉ đọc session/Division/
   quyền và ảnh chẩn đoán phải dùng `bring_to_front=False`, không được kéo user
   khỏi tab Costing.
+- Khi kết nối CDP timeout, runtime thử kết nối lại đúng một lần với trình
+  duyệt đang mở. Hết cả hai lượt thì kiểm tra phiên và đăng nhập trả
+  `CDP_CONNECT_TIMEOUT`, giữ trạng thái đã xác nhận để heartbeat vẫn chạy
+  ở chu kỳ tiếp theo và bỏ qua chụp ảnh cần kết nối lại.
 - Nếu một flow do user kích hoạt phát hiện `CHROME_CLOSED`, app phải tự mở lại
   trình duyệt làm việc, đăng nhập bằng credential đã lưu và retry toàn bộ flow
   đúng một lần. Heartbeat nền không tự mở lại Chrome khi user chủ động đóng.

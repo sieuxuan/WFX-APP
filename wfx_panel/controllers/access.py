@@ -72,8 +72,9 @@ class AccessController:
         panel = self._panel
         if result.get("ok"):
             return {**result, **self._refresh_admin_access()}
-        panel._admin_access = False
-        panel._admin_module_ids = set()
+        if result.get("code") != "CDP_CONNECT_TIMEOUT":
+            panel._admin_access = False
+            panel._admin_module_ids = set()
         return {**result, **self._admin_state()}
 
     def set_admin_mode(self, enabled: bool) -> dict:

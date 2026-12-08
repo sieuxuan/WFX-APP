@@ -71,7 +71,7 @@
           "summary": "Ứng dụng cần một cửa sổ trình duyệt để thao tác trên WFX.",
           "file": "01-bat-dau/mo-trinh-duyet.md",
           "keywords": ["chrome", "edge", "trình duyệt"],
-          "covers": {}
+          "covers": { "errors": ["CDP_CONNECT_TIMEOUT"] }
         }
       ]
     },

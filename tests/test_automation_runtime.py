@@ -1,8 +1,10 @@
 import json
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from wfx_panel.automation import runtime
 
@@ -256,6 +258,41 @@ def test_runtime_reuses_one_cdp_browser_within_a_flow():
     # Không mở browser CDP session nào: mọi Browser.setDownloadBehavior đều
     # thay vĩnh viễn delegate download của profile.
     assert first.cdp_sessions == []
+
+
+@pytest.mark.parametrize("retry_succeeds", [True, False])
+def test_runtime_retries_cdp_timeout_once(monkeypatch, retry_succeeds):
+    worker = runtime.AutomationRuntime()
+    factory = FakeFactory()
+    monkeypatch.setattr(runtime, "_sync_playwright", lambda: factory)
+    url = "http://127.0.0.1:9222"
+    browser = FakeBrowser()
+    attempts = []
+
+    def connect(endpoint, *, timeout, no_defaults):
+        attempts.append((endpoint, timeout, no_defaults))
+        if len(attempts) == 1 or not retry_succeeds:
+            raise PlaywrightTimeoutError("BrowserType.connect_over_cdp: Timeout exceeded")
+        return browser
+
+    def flow():
+        playwright = worker.playwright_start()
+        factory.instances[0].chromium = SimpleNamespace(connect_over_cdp=connect)
+        connected = worker.connect_browser(playwright, url)
+        assert worker.connect_browser(playwright, url) is connected
+        return connected
+
+    try:
+        if retry_succeeds:
+            assert worker.execute(flow) is browser
+        else:
+            with pytest.raises(runtime.CDPConnectTimeout):
+                worker.execute(flow)
+        assert attempts == [(url, 10_000, True), (url, 20_000, True)]
+        assert len(factory.instances) == 1
+        assert factory.instances[0].stop_calls == 1
+    finally:
+        worker.shutdown()
 
 
 def test_cancellation_survives_workflow_except_exception_handlers():

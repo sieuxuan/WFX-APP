@@ -417,6 +417,28 @@ def test_check_session_wraps_unexpected_errors(monkeypatch, playwright_stub):
     assert "RuntimeError" in result["message"]
 
 
+@pytest.mark.parametrize("action", [session.check_session, session.run])
+def test_session_reports_connection_timeout_before_checking_wfx(
+    monkeypatch, playwright_stub, action
+):
+    stopped = playwright_stub(FakePage())
+
+    def timeout(*_args, **_kwargs):
+        raise session.CDPConnectTimeout("Trình duyệt phản hồi quá chậm.")
+
+    monkeypatch.setattr(session, "_connect_to_chrome", timeout)
+
+    result = action(log=lambda _line: None)
+
+    assert result == {
+        "ok": False,
+        "code": "CDP_CONNECT_TIMEOUT",
+        "message": "Trình duyệt phản hồi quá chậm.",
+        "failed_stage": "connect_browser",
+    }
+    assert stopped == [True]
+
+
 def test_get_division_state_reads_without_navigating(
     monkeypatch, playwright_stub
 ):
@@ -938,6 +960,42 @@ def test_flow_a7c_failed_heartbeat_leaves_one_history_row(tmp_path):
     ]
     assert len(recorded) == 1
     assert recorded[0]["code"] == "LOGIN_TIMEOUT"
+
+
+@pytest.mark.parametrize("method", ["check_session", "maintain_session"])
+def test_connection_timeout_keeps_session_eligible_for_heartbeat(
+    tmp_path, monkeypatch, method
+):
+    from wfx_panel import job_history
+
+    login = FakeLogin(session_alive=True, admin_modules=list(constants.ADMIN_MODULE_IDS)[:1])
+    api, _ = make_api(tmp_path, login, user_id="userA", password="secretA")
+    assert api.check_session()["admin_access"] is True
+    login.calls.clear()
+    original_check = login.check_session
+    monkeypatch.setattr(login, "check_session", lambda _log: {
+        "ok": False,
+        "code": "CDP_CONNECT_TIMEOUT",
+        "message": "Trình duyệt phản hồi quá chậm.",
+    })
+    monkeypatch.setattr(
+        login, "capture_failure_screenshot",
+        lambda *_args: login.calls.append(("capture_failure_screenshot",)),
+    )
+
+    result = getattr(api, method)()
+
+    assert result["code"] == "CDP_CONNECT_TIMEOUT"
+    assert result["session_active"] is True
+    assert result["current_division"] == "woven"
+    assert api.get_initial_state()["admin_access"] is True
+    assert api.should_maintain_session() is True
+    assert login.calls == []
+    recorded = job_history.list_jobs(tmp_path, 1)
+    assert recorded[0]["code"] == "CDP_CONNECT_TIMEOUT"
+
+    monkeypatch.setattr(login, "check_session", original_check)
+    assert api.maintain_session()["code"] == "SESSION_ACTIVE"
 
 
 def test_flow_a8_user_action_relogs_and_retries_once(tmp_path):
