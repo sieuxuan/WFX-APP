@@ -33,14 +33,17 @@ from wfx_panel.telemetry_labels import (  # noqa: F401
 
 DEFAULT_WEBHOOK_URL = "https://n8n.itx.io.vn/webhook/wfx-app"
 ENV_NAME = "WFX_ERROR_WEBHOOK_URL"
-MAX_OUTBOX = 100
+# Mỗi lượt chạy giờ xếp một event run_log, nên hàng đợi lớn hơn để chịu được
+# vài giờ offline. Khi đầy, run_log cũ nhất bị bỏ trước lỗi/báo lỗi.
+MAX_OUTBOX = 300
 SCHEMA_VERSION = 1
 _LOCK = threading.Lock()
 _FLUSH_LOCK = threading.Lock()
 
 
 
-_URL_PATTERN = re.compile(r"https?://[^\s<>'\"]+", re.IGNORECASE)
+# ws:// của Playwright call log mang GUID phiên DevTools của Chrome.
+_URL_PATTERN = re.compile(r"(?:https?|wss?)://[^\s<>'\"]+", re.IGNORECASE)
 _SECRET_PATTERN = re.compile(
     r"""(?ix)
     \b(
@@ -83,7 +86,9 @@ def redact_telemetry_text(value: object) -> str:
     return _EXACT_CODE_PATTERN.sub("Code [đã ẩn]", text)
 
 
-MAX_REPORT_LOG_LINES = 40
+# Người dùng không còn xem log trong app; Google Sheet là nơi đọc log nên giữ
+# đủ cả lượt chạy dài (Sale ASN nhiều PO), không chỉ 40 dòng cuối.
+MAX_REPORT_LOG_LINES = 150
 # Lỗi Playwright gốc kèm "Call log" (selector đang chờ) thường dài hơn 300
 # ký tự; cắt ở đó là mất đúng phần cho biết automation kẹt ở đâu.
 _REPORT_LOG_LINE_CHARS = 500
@@ -116,6 +121,112 @@ _DIAGNOSTIC_STATUS_KEYS = (
     "division_label",
     "division_name",
 )
+
+
+# Giá trị request được phép in nguyên văn vào log/webhook: chỉ những trường
+# là hằng số trong code hoặc số đếm, không phải nội dung người dùng gõ. Các
+# trường khác (invoice_no, query, đường dẫn file…) chỉ ghi TÊN trường.
+_SAFE_REQUEST_VALUE_KEYS = frozenset(
+    {
+        "module_id",
+        "filter_kind",
+        "division_key",
+        "destination",
+        "stage",
+        "stages",
+        "start_index",
+        "po_count",
+        "row_count",
+        "mode",
+        "kind",
+        "category_name",
+        "auto_save",
+        "step_mode",
+        "files",
+    }
+)
+_SAFE_SCALAR = re.compile(r"^[\w .,/:+-]{0,60}$")
+
+
+def request_keys(request: object) -> list[str]:
+    if not isinstance(request, dict):
+        return []
+    return sorted(str(key) for key in request)[:30]
+
+
+def request_log_summary(request: object) -> str:
+    """Hậu tố `` · stage=po, start_index=0 · có: invoice_no`` cho dòng Bắt đầu."""
+    if not isinstance(request, dict) or not request:
+        return ""
+    shown: list[str] = []
+    hidden: list[str] = []
+    for key in sorted(request):
+        value = request[key]
+        if key in _SAFE_REQUEST_VALUE_KEYS:
+            if isinstance(value, (list, tuple)):
+                value = ",".join(str(item) for item in value)
+            text = str(value)
+            if isinstance(value, bool) or _SAFE_SCALAR.match(text):
+                shown.append(f"{key}={text}")
+                continue
+        hidden.append(str(key))
+    parts = []
+    if shown:
+        parts.append(", ".join(shown))
+    if hidden:
+        parts.append("có: " + ", ".join(hidden[:15]))
+    return (" · " + " · ".join(parts)) if parts else ""
+
+
+_COUNTER_SUFFIX = re.compile(r"(\d+\s*/\s*\d+)\s*\.?\s*$")
+
+
+def progress_log_line(
+    stage: object, message: object, step: object, total: object, state: object
+) -> str:
+    """``[STEP 2/5 po] active 3/34`` — định danh bước + bộ đếm, không lấy câu."""
+    stage_text = str(stage or "")
+    if not _STAGE_PATTERN.match(stage_text):
+        stage_text = "?"
+    step_number = _positive_int(step) or 1
+    total_number = _positive_int(total) or 1
+    counter = _COUNTER_SUFFIX.search(str(message or ""))
+    suffix = f" {counter.group(1).replace(' ', '')}" if counter else ""
+    return (
+        f"[STEP {step_number}/{total_number} {stage_text}] "
+        f"{str(state or 'active')}{suffix}"
+    )
+
+
+def failure_log_lines(
+    result: dict[str, Any], progress: dict[str, Any] | None = None
+) -> list[str]:
+    """Các dòng giải thích lượt hỏng: lý do gốc, call log Playwright, bước hỏng.
+
+    ``message`` của lỗi Playwright có dạng ``TimeoutError: ...`` rồi tới
+    ``Call log:`` và từng dòng ``- <bước>``; trước đây phần này không vào log
+    nên lượt hỏng (nhất là heartbeat) chỉ để lại mã lỗi.
+    """
+    message = str(result.get("message") or "").strip()
+    lines: list[str] = []
+    if message:
+        head, _, tail = message.partition("\n")
+        lines.append(f"Lý do: {head.strip()[:400]}")
+        call_log = [
+            row.strip(" -\t")
+            for row in tail.splitlines()
+            if row.strip() and row.strip().lower() != "call log:"
+        ]
+        for row in call_log[-6:]:
+            lines.append(f"  · {row[:300]}")
+    stage = failure_stage(result, progress)
+    if stage:
+        where = stage["failed_stage"]
+        if stage.get("failed_step"):
+            where += f" (bước {stage['failed_step']}"
+            where += f"/{stage['progress_total']})" if stage.get("progress_total") else ")"
+        lines.append(f"Bước hỏng: {where}")
+    return lines
 
 
 def _positive_int(value: object) -> int | None:
@@ -268,7 +379,7 @@ def automation_error_context(
         code,
         (
             default_title,
-            "Mở Log kỹ thuật và dùng Run ID để đối chiếu bước bị lỗi.",
+            "Bấm Báo lỗi để gửi Run ID và log cho nhóm hỗ trợ.",
         ),
     )
     module, filter_kind, division_label = _error_operation_context(
@@ -398,6 +509,20 @@ def _repeat_key(event: dict[str, Any]) -> tuple[str, ...] | None:
     )
 
 
+def _trim_outbox(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Giữ tối đa MAX_OUTBOX event, bỏ run_log cũ nhất trước mọi loại khác."""
+    overflow = len(rows) - MAX_OUTBOX
+    if overflow <= 0:
+        return rows
+    kept: list[dict[str, Any]] = []
+    for row in rows:
+        if overflow > 0 and row.get("event_type") == "run_log":
+            overflow -= 1
+            continue
+        kept.append(row)
+    return kept[-MAX_OUTBOX:]
+
+
 def enqueue(base_dir: Path, event: dict[str, Any]) -> int:
     envelope = {
         "schema": SCHEMA_VERSION,
@@ -422,14 +547,17 @@ def enqueue(base_dir: Path, event: dict[str, Any]) -> int:
             _write_outbox(base_dir, rows)
             return len(rows)
         rows.append(envelope)
-        rows = rows[-MAX_OUTBOX:]
+        rows = _trim_outbox(rows)
         _write_outbox(base_dir, rows)
         return len(rows)
 
 
 def _discord_payload(event: dict[str, Any]) -> dict[str, Any]:
     event_type = str(event.get("event_type") or "event")
-    title = "WFX Smart · Báo lỗi" if event_type == "automation_error" else "WFX Smart · Góp ý"
+    title = {
+        "automation_error": "WFX Smart · Báo lỗi",
+        "run_log": "WFX Smart · Log lượt chạy",
+    }.get(event_type, "WFX Smart · Góp ý")
     fields = []
     for key in (
         "kind",

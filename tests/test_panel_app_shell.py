@@ -63,15 +63,15 @@ def _app(tmp_path) -> panel_app.PanelApp:
 # --- bridge tới cửa sổ ----------------------------------------------------
 
 
-def test_the_log_bridge_escapes_the_line_it_sends(tmp_path):
+def test_shell_log_lines_go_to_the_panel_log_not_the_webview(tmp_path):
     app = _app(tmp_path)
     app.window = FakeWindow()
 
-    app._push_log('[RUN] "ABC"\nsau')
+    app._push_log("[SESSION] Tự động đăng nhập...")
 
-    assert len(app.window.scripts) == 1
-    assert app.window.scripts[0].startswith("window.wfxPushLog(")
-    assert "\n" not in app.window.scripts[0]
+    # Không còn thẻ Log kỹ thuật: dòng chỉ vào log của PanelAPI (bộ nhớ + file).
+    assert app.window.scripts == []
+    assert app.api._logs[-1].endswith("[SESSION] Tự động đăng nhập...")
 
 
 def test_the_status_bridge_sends_tone_and_message(tmp_path):

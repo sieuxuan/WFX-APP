@@ -200,7 +200,6 @@ def test_index_html_has_contract_hooks():
         'data-catalog-space-panel="styles"',
         'class="user-input"',
         'class="save-button settings-save-button"',
-        'class="catalog-log"',
         'data-theme-choice="dark"',
         'data-theme-choice="system"',
         'data-module-action="oc-template"',
@@ -367,17 +366,10 @@ def test_oc_workspace_uses_readable_balanced_layout():
     assert ".oc-review-metrics strong" in css and "font-size: 17px" in css
 
 
-def test_status_is_only_in_footer_and_log_can_be_selected():
+def test_status_is_only_in_footer():
     html = (UI / "index.html").read_text(encoding="utf-8")
-    css = (UI / "style.css").read_text(encoding="utf-8")
     assert 'class="footer-status-text"' in html
     assert "module-page-status" not in html
-    log_style = css[
-        css.index(".catalog-log {") : css.index(".feedback-diagnostics")
-    ]
-    assert "-webkit-user-select: text" in log_style
-    assert "user-select: text" in log_style
-    assert "cursor: text" in log_style
 
 
 def test_catalog_search_and_destinations_are_direct_actions():
@@ -1076,12 +1068,13 @@ def test_activity_sheet_has_jobs_screenshot_and_retry_hooks():
     html = (UI / "index.html").read_text(encoding="utf-8")
     for hook in [
         'class="job-history"',
-        'data-activity-tab="jobs"',
-        'data-activity-tab="log"',
         'class="clear-history-button"',
     ]:
         assert hook in html
-    assert 'data-activity-tab="attention"' not in html
+    # Log đi thẳng lên webhook/Google Sheet: không còn thẻ Log kỹ thuật.
+    assert "data-activity-tab" not in html
+    assert 'class="catalog-log"' not in html
+    assert "Log kỹ thuật" not in html
     assert 'data-activity-view="attention"' not in html
     assert "Cần xử lý" not in html
 

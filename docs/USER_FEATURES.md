@@ -306,9 +306,9 @@ Xem lịch sử, gửi góp ý, cập nhật và tra mã lỗi.
 
 ### Lịch sử hoạt động và log
 
-Xem lại tác vụ gần đây và sao chép log kỹ thuật.
+Xem lại tác vụ gần đây; nhật ký kỹ thuật tự gửi cho nhóm hỗ trợ.
 
-Dùng để làm gì Xem lại các tác vụ gần đây, đọc chi tiết kỹ thuật và sao chép thông tin khi cần nhờ hỗ trợ. Các bước Bấm biểu tượng danh sách ở góc trên bảng điều khiển. Chọn Tất cả tác vụ để xem công việc gần đây. Thẻ lỗi ghi rõ chuyện gì xảy ra và nên làm gì tiếp. Dùng hành động phù hợp như Báo lỗi , Kiểm tra trên WFX hoặc Thử lại an toàn nếu có. Chọn thẻ Log kỹ thuật để xem, bôi đen và sao chép thông tin chi tiết. Mẹo Mẹo Lịch sử tác vụ được giữ trong bảy ngày rồi tự xóa. Mẹo Các lượt duy trì phiên WFX thành công chạy âm thầm và không chiếm chỗ trong lịch sử. Chỉ thay đổi trạng thái hoặc lỗi cần chú ý mới được hiển thị. Mẹo Log chỉ tự cuộn khi bạn đang ở gần cuối và không bôi đen nội dung. Lưu ý Lịch sử không lưu nội dung bạn đã nhập vào ô tìm. Gặp lỗi thì sao Hiện tượng Cách xử lý Chưa có tác vụ trong lịch sử Thực hiện một thao tác rồi mở lại thẻ Tất cả tác vụ . Không sao chép được log Bôi đen đoạn cần dùng, nhấn Ctrl+C rồi dán vào nơi an toàn.
+Dùng để làm gì Xem lại các tác vụ gần đây, biết tác vụ nào cần xử lý và gửi lỗi cho nhóm hỗ trợ chỉ bằng một chạm. Các bước Bấm biểu tượng danh sách ở góc trên bảng điều khiển. Xem Lịch sử hoạt động . Thẻ lỗi ghi rõ chuyện gì xảy ra và nên làm gì tiếp. Dùng hành động phù hợp như Báo lỗi , Kiểm tra trên WFX hoặc Thử lại an toàn nếu có. Bấm Làm mới để tải lại danh sách, hoặc Xóa lịch sử (bấm hai lần) để xóa lịch sử và ảnh lỗi trên máy. Mẹo Mẹo Lịch sử tác vụ được giữ trong bảy ngày rồi tự xóa. Mẹo Ứng dụng tự gửi nhật ký kỹ thuật của mỗi tác vụ cho nhóm hỗ trợ, nên bạn không cần sao chép log. Khi cần hỗ trợ, chỉ cần bấm Báo lỗi . Mẹo Các lượt duy trì phiên WFX thành công chạy âm thầm và không chiếm chỗ trong lịch sử. Chỉ thay đổi trạng thái hoặc lỗi cần chú ý mới được hiển thị. Lưu ý Lịch sử và nhật ký gửi đi không chứa mật khẩu, cookie, đường dẫn WFX đầy đủ hay nội dung bạn đã nhập vào ô tìm. Gặp lỗi thì sao Hiện tượng Cách xử lý Chưa có tác vụ trong lịch sử Thực hiện một thao tác rồi bấm Làm mới . Nhóm hỗ trợ cần thêm thông tin Bấm Báo lỗi trên thẻ tác vụ đó; ứng dụng gửi kèm mã lượt chạy và nhật ký.
 
 ### Góp ý và báo lỗi
 
@@ -346,14 +346,14 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 |---|---|---|
 | `BUYER_EDIT_NOT_CONFIRMED` | WFX chưa xác nhận màn Edit Buyer | Mở Buyer List, tìm lại Buyer rồi thử mở Edit. |
 | `BUYER_EDIT_NOT_FOUND` | Không tìm thấy nút Edit của Buyer | Kiểm tra quyền chỉnh sửa Buyer và cấu trúc dòng kết quả. |
-| `BUYER_SEARCH_FAILED` | Không thể tìm Buyer | Mở Log kỹ thuật và kiểm tra Buyer List đang hiển thị. |
+| `BUYER_SEARCH_FAILED` | Không thể tìm Buyer | Kiểm tra Buyer List đang hiển thị rồi thử lại; nếu vẫn lỗi, bấm Báo lỗi. |
 | `BUYER_SEARCH_NOT_READY` | Buyer List chưa sẵn sàng | Chờ danh sách tải xong rồi thử tìm lại. |
 | `CATALOG_DESTINATION_FAILED` | Không thể mở Costing/BOM | Mở lại style từ Catalog rồi thử lại. |
 | `CATALOG_FILES_SCAN_FAILED` | Không thể đọc file đính kèm Catalog | Mở lại Article và kiểm tra tab file đính kèm. |
 | `CATALOG_FILE_DOWNLOAD_FAILED` | Không thể tải file Catalog | Kiểm tra phiên WFX và quyền tải file rồi thử lại. |
 | `CATALOG_FILE_SAVE_FAILED` | Không thể lưu file Catalog | Kiểm tra quyền ghi thư mục tải xuống và dung lượng ổ đĩa. |
 | `CATALOG_FILE_TABS_NOT_FOUND` | Không tìm thấy tab file của Article | Mở lại Article rồi kiểm tra tab Images/Documents. |
-| `CATALOG_FILE_URL_INVALID` | WFX trả về liên kết file không hợp lệ | Mở Log kỹ thuật và kiểm tra cấu hình file trên WFX. |
+| `CATALOG_FILE_URL_INVALID` | WFX trả về liên kết file không hợp lệ | Kiểm tra cấu hình file trên WFX; nếu vẫn lỗi, bấm Báo lỗi. |
 | `CATALOG_FOLDER_OPEN_FAILED` | Không thể mở thư mục Catalog | Quét lại cây folder rồi thử mở lại. |
 | `CATALOG_FOLDER_OPEN_TIMEOUT` | WFX phản hồi chậm khi mở thư mục Catalog | Chờ Catalog tải xong rồi thử lại. |
 | `CATALOG_FOLDER_SCAN_FAILED` | Không thể quét cây thư mục Catalog | Kiểm tra quyền Catalog của tài khoản rồi thử lại. |
@@ -387,13 +387,13 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `COSTING_CLEAR_UNSUPPORTED` | Bản này chưa hỗ trợ Clear All Dependency | Cập nhật WFX Smart lên bản mới nhất rồi thử lại. |
 | `COSTING_CONTEXT_NOT_FOUND` | Không tìm thấy màn Costing | Mở lại đúng style trong Catalog rồi thử lại. |
 | `COSTING_DEPENDENCY_SCAN_INCOMPLETE` | Chưa đọc đủ bảng Color/Size Dependency | Đóng các popup Dependency còn mở trên WFX rồi xuất lại. |
-| `COSTING_FIELD_APPLY_FAILED` | WFX không nhận một field Costing | Xem field/Article được báo trong Log kỹ thuật rồi kiểm tra lại file. |
+| `COSTING_FIELD_APPLY_FAILED` | WFX không nhận một field Costing | Kiểm tra lại field/Article trong file; nếu vẫn lỗi, bấm Báo lỗi. |
 | `COSTING_NEW_DIALOG_NOT_FOUND` | Không tìm thấy cửa sổ New Costing | Mở lại Costing của style chưa có Cost Sheet rồi thử lại. |
 | `COSTING_NEW_FAILED` | Không thể tạo Costing mới | Kiểm tra quyền tạo Internal Cost Sheet và template FOB. |
 | `COSTING_OPEN_NOT_LOADED` | Costing Open chưa tải xong dữ liệu | Chờ lưới Costing hiển thị đầy đủ rồi thử export/import lại. |
 | `COSTING_SAVE_ALERT` | WFX từ chối Save Costing | Điền field bắt buộc WFX báo thiếu rồi xem trước lại. |
 | `COSTING_SAVE_NOT_FOUND` | Không tìm thấy nút Save Costing | Mở lại Cost Sheet đang trạng thái Open rồi thử lại. |
-| `COSTING_SCAN_FAILED` | Không thể đọc cấu trúc Costing | Mở Log kỹ thuật và kiểm tra Costing của style vẫn đang hiển thị. |
+| `COSTING_SCAN_FAILED` | Không thể đọc cấu trúc Costing | Kiểm tra Costing của style vẫn đang hiển thị; nếu vẫn lỗi, bấm Báo lỗi. |
 | `COSTING_STYLE_NOT_DETECTED` | Chưa đọc được Style Code từ tab Costing | Giữ phần thông tin Style trên tab Costing rồi thử export lại. |
 | `COSTING_VERIFY_FAILED` | WFX chưa xác nhận dữ liệu Costing sau Save | Xem field báo sai trong Log rồi xem trước lại. |
 | `DIVISION_ACCESS_DENIED` | Tài khoản không có quyền truy cập Division | Liên hệ quản trị viên WFX để được cấp quyền hoặc chọn Division khác. |
@@ -410,7 +410,7 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `FILTER_RESULTS_NOT_READY` | Kết quả lọc chưa ổn định | Chờ bảng tải xong rồi tìm lại. |
 | `FILTER_VALUE_NOT_CONFIRMED` | WFX chưa nhận giá trị ô lọc | Mở lại ô lọc rồi nhập lại. |
 | `FLOATING_FILTER_NOT_READY` | Chưa bật được ô lọc trên bảng | Chờ WFX tải xong bảng rồi thử lại. |
-| `GDN_DISPATCH_FAILED` | Không thể hoàn tất (GDN) Dispatch | Mở Log kỹ thuật, kiểm tra report và EDI Production Order rồi thử lại. |
+| `GDN_DISPATCH_FAILED` | Không thể hoàn tất (GDN) Dispatch | Kiểm tra report và EDI Production Order rồi thử lại; nếu vẫn lỗi, bấm Báo lỗi. |
 | `GDN_DISPATCH_UNSUPPORTED` | Phiên bản chưa hỗ trợ (GDN) Dispatch | Cập nhật WFX Smart lên bản mới nhất rồi thử lại. |
 | `GDN_EDI_NOT_READY` | EDI Production Order chưa sẵn sàng | Chờ WFX tải xong và kiểm tra quyền EDI Production Order. |
 | `GDN_GRN_WAIT_CONFIRMATION_REQUIRED` | Chưa xác nhận thời gian chờ sau GRN | Chờ đủ 15 phút, đánh dấu xác nhận rồi Submit lại. |
@@ -421,7 +421,7 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `GDN_REPORT_DOWNLOAD_FAILED` | Không tải được report Buyer Dispatch | Kiểm tra phiên WFX, quyền report và thử lại sau khi WFX ổn định. |
 | `GDN_REPORT_EMPTY` | Report Buyer Dispatch không có dữ liệu | Kiểm tra Invoice GRN và bảo đảm đã chờ đủ thời gian đồng bộ. |
 | `GDN_REPORT_NOT_READY` | Report Buyer Dispatch chưa sẵn sàng | Chờ report load xong rồi Submit lại. |
-| `GDN_TRANSACTION_FAILED` | WFX báo lỗi khi tạo GDN Dispatch | Xem lỗi WFX và Log kỹ thuật trước khi xử lý lại invoice. |
+| `GDN_TRANSACTION_FAILED` | WFX báo lỗi khi tạo GDN Dispatch | Xem lỗi WFX trước khi xử lý lại invoice; cần hỗ trợ thì bấm Báo lỗi. |
 | `GDN_TRANSACTION_UNCONFIRMED` | Chưa xác nhận được kết quả GDN Dispatch | Đừng chạy lại. Kiểm tra transaction mới nhất trên WFX. |
 | `GDN_WORKBOOK_RELOAD_FAILED` | Không reload được file XLSX GDN | Kiểm tra file report tải về và dung lượng thư mục tạm. |
 | `GMPO_APPLY_FAILED` | Chưa điền xong Order Qty | Kiểm tra những ô đã điền trên WFX trước khi bấm Save hoặc thử lại. |
@@ -440,30 +440,30 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `MASTER_FAILED` | Không thể mở Master | Mở lại Category rồi thử Master lần nữa. |
 | `MASTER_NOT_FOUND` | Không tìm thấy mục Master | Kiểm tra quyền truy cập và cây menu của Category. |
 | `MODULE_ACCESS_CHECK_FAILED` | Không thể kiểm tra quyền module | Đăng nhập lại và tải lại danh sách quyền. |
-| `MODULE_FAILED` | Không thể thao tác module WFX | Mở Log kỹ thuật để xem bước và lỗi gốc cuối cùng. |
+| `MODULE_FAILED` | Không thể thao tác module WFX | Bấm Báo lỗi để gửi log của lượt chạy cho nhóm hỗ trợ. |
 | `MODULE_NOT_FOUND` | Không tìm thấy module trên menu WFX | Kiểm tra quyền tài khoản và menu module. |
 | `MODULE_OPEN_NOT_CONFIRMED` | WFX chưa xác nhận mở module | Kiểm tra trang có đang tải hoặc có hộp thoại chờ xác nhận rồi thử lại. |
-| `MODULE_SEARCH_FAILED` | Không thể thao tác ô tìm kiếm | Mở Log kỹ thuật để xem lỗi gốc rồi thử lại. |
+| `MODULE_SEARCH_FAILED` | Không thể thao tác ô tìm kiếm | Thử lại; nếu vẫn lỗi, bấm Báo lỗi để gửi log cho nhóm hỗ trợ. |
 | `MODULE_SEARCH_NOT_CONFIRMED` | WFX chưa xác nhận kết quả tìm kiếm | Chờ bảng tải xong rồi thử lại. |
 | `MODULE_SEARCH_NOT_READY` | Ô tìm kiếm của module chưa sẵn sàng | Chờ WFX tải xong rồi tìm lại. Nếu đã ẩn cột cần tìm trên WFX, hãy hiện lại cột đó. |
 | `OC_EDI_FAILED` | Không hoàn tất được Upload OC | Kiểm tra màn EDI Buyer PO trước khi Create Transaction. |
 | `OC_EDI_NOT_READY` | EDI Buyer PO chưa sẵn sàng | Chờ WFX tải xong, kiểm tra quyền EDI Buyer PO rồi thử upload lại. |
-| `OC_FAST_CONFIRM_FAILED` | Không hoàn tất được Confirm nhanh OC | Kiểm tra màn EDI Buyer PO và Log kỹ thuật rồi thử lại. |
+| `OC_FAST_CONFIRM_FAILED` | Không hoàn tất được Confirm nhanh OC | Kiểm tra màn EDI Buyer PO rồi thử lại; nếu vẫn lỗi, bấm Báo lỗi. |
 | `OC_FAST_CONFIRM_MULTIPLE_SALES_ORDERS` | Một Style có nhiều WFX Sales Order | Chọn WFX Sales Order thủ công cho Style được báo rồi chạy lại. |
 | `OC_FAST_CONFIRM_NOT_READY` | Màn Confirm OC chưa sẵn sàng | Chờ WFX tải xong tab New hoặc Revision rồi thử lại. |
 | `OC_FAST_CONFIRM_PROCESS_TIMEOUT` | Style chưa process xong | Kiểm tra Style đang dừng trên WFX trước khi tiếp tục. |
 | `OC_FAST_CONFIRM_REFUSED` | WFX từ chối Confirm Style | Đọc thông báo WFX trong thẻ kết quả, xử lý Style đó trên WFX rồi chạy lại. |
 | `OC_FAST_CONFIRM_UNCONFIRMED` | Chưa đọc được kết quả Confirm OC | Kiểm tra tab New hoặc Revision trước khi chạy lại. |
-| `OC_REJECT_ALL_FAILED` | Không hoàn tất được Reject All OC | Kiểm tra màn EDI Buyer PO và Log kỹ thuật rồi thử lại. |
+| `OC_REJECT_ALL_FAILED` | Không hoàn tất được Reject All OC | Kiểm tra màn EDI Buyer PO rồi thử lại; nếu vẫn lỗi, bấm Báo lỗi. |
 | `OC_REJECT_ALL_NOT_READY` | Màn Reject OC chưa sẵn sàng | Mở tab New hoặc Revision cần xử lý trên WFX rồi thử lại. |
 | `OC_REJECT_ALL_PROCESS_TIMEOUT` | PO chưa rời khỏi tab sau khi Reject | Kiểm tra PO đang dừng trên WFX trước khi tiếp tục. |
 | `OC_REJECT_ALL_REFUSED` | WFX từ chối Reject PO | Đọc thông báo WFX trong thẻ kết quả, kiểm tra PO đó trên WFX rồi chạy lại. |
 | `OC_REJECT_ALL_UNCONFIRMED` | Chưa đọc được kết quả Reject OC | Kiểm tra tab đang mở trên WFX trước khi chạy lại. |
-| `OC_REVISION_REPORT_FAILED` | Không thể mở report Revise OC | Mở Log kỹ thuật và kiểm tra quyền Reporting & Analytic của tài khoản. |
+| `OC_REVISION_REPORT_FAILED` | Không thể mở report Revise OC | Kiểm tra quyền Reporting & Analytic của tài khoản; nếu vẫn lỗi, bấm Báo lỗi. |
 | `OC_REVISION_REPORT_NOT_READY` | Report Upload OC from OC_Sale chưa sẵn sàng | Chờ cây báo cáo tải xong rồi bấm Mở report lại. |
-| `OC_UPLOAD_FILE_MISSING` | File Upload OC tạm không còn tồn tại | Chọn lại file OC. Nếu vẫn lỗi, xem Log kỹ thuật. |
+| `OC_UPLOAD_FILE_MISSING` | File Upload OC tạm không còn tồn tại | Chọn lại file OC. Nếu vẫn lỗi, bấm Báo lỗi. |
 | `OC_UPLOAD_FILE_SAVE_FAILED` | Không lưu được file EDI Upload OC | Chọn thư mục có quyền ghi, đóng file cũ nếu đang mở và thử lại. |
-| `PANEL_ERROR` | Ứng dụng gặp lỗi khi chạy tác vụ | Mở Log kỹ thuật để xem mã lượt chạy. |
+| `PANEL_ERROR` | Ứng dụng gặp lỗi khi chạy tác vụ | Bấm Báo lỗi để gửi mã lượt chạy cho nhóm hỗ trợ. |
 | `PAYMENT_REQUEST_EXPIRED` | Đề nghị thanh toán đã hết hiệu lực | Bấm In ĐNTT trong đúng module để mở lại báo cáo và điền họ tên. |
 | `PAYMENT_REQUEST_FAILED` | Chưa mở được đề nghị thanh toán | Kiểm tra đúng List và quyền BI Print trên WFX rồi bấm In ĐNTT lại. |
 | `PAYMENT_REQUEST_SELECTION_REQUIRED` | Cần chọn một chứng từ để in ĐNTT | Nhập đúng Invoice No. hoặc chọn duy nhất một dòng trên WFX, để trống ô invoice rồi bấm In ĐNTT. |
@@ -490,7 +490,7 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `SALE_ASN_DOCUMENTS_UNSUPPORTED` | Chưa hỗ trợ tải Documents Sale ASN | Cập nhật WFX Smart lên bản mới nhất rồi thử lại. |
 | `SALE_ASN_DRAFT_UNAVAILABLE` | Không tìm thấy đúng form Sale ASN đang làm | Quay lại form còn dang dở trên WFX rồi bấm Thử lại bước này. |
 | `SALE_ASN_FIELD_NOT_EDITABLE` | Một ô Sale ASN không thể chỉnh sửa | Kiểm tra quyền sửa chứng từ và trạng thái form Sale ASN trên WFX. |
-| `SALE_ASN_FIELD_VALUE_NOT_CONFIRMED` | WFX chưa giữ giá trị vừa nhập | Kiểm tra ô Order Details hoặc HS Code được báo trong Log kỹ thuật. |
+| `SALE_ASN_FIELD_VALUE_NOT_CONFIRMED` | WFX chưa giữ giá trị vừa nhập | Kiểm tra ô Order Details hoặc HS Code được nêu trong thông báo lỗi. |
 | `SALE_ASN_FILE_EMPTY` | File Sale ASN chưa có dữ liệu | Điền ít nhất một dòng PO trong form rồi chọn lại file. |
 | `SALE_ASN_FILE_FORMULA_ERROR` | File Sale ASN có công thức | Dán dữ liệu thành giá trị trong vùng nhập rồi chọn lại file. |
 | `SALE_ASN_FILE_HEADERS_INVALID` | Header file Sale ASN không đúng | Tải form mới và giữ nguyên đủ các tên cột chuẩn. |
@@ -524,14 +524,14 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `SALE_ASN_PRICE_EXPORT_FAILED` | Không xuất được kết quả Check giá Sale ASN | Chọn thư mục có quyền ghi rồi bấm Xuất kết quả check lại. |
 | `SALE_ASN_PRICE_FILE_EMPTY` | File Sale ASN không còn dữ liệu để Check giá | Chọn lại file Sale ASN trước khi chạy Check giá. |
 | `SALE_ASN_REPORT_DOWNLOAD_FAILED` | Không tải được report Sale ASN | Kiểm tra Packing List, Buyer Invoice và quyền export Excel. |
-| `SALE_ASN_REPORT_MERGE_FAILED` | Không ghép được hai report Sale ASN | Mở Log kỹ thuật để xem file report. |
+| `SALE_ASN_REPORT_MERGE_FAILED` | Không ghép được hai report Sale ASN | Thử lại; nếu vẫn lỗi, bấm Báo lỗi để gửi log cho nhóm hỗ trợ. |
 | `SALE_ASN_REPORT_NOT_READY` | Report Sale ASN chưa sẵn sàng | Chờ Documents/Report Viewer load xong rồi thử lại. |
 | `SALE_ASN_SELECTION_REQUIRED` | Chưa xác định được dòng Sale ASN cần tải | Nhập Invoice No. chính xác hoặc chọn đúng một dòng trên WFX. |
 | `SALE_ASN_SHIPMENT_DETAILS_EMPTY` | Shipment Details chưa có dữ liệu | Mở đúng Sale ASN có Shipment Details rồi thử Check giá lại. |
 | `SALE_ASN_SHIPPING_FIELD_FAILED` | Không điền được Shipping Info | Kiểm tra Destination, FTY và danh sách lựa chọn trên WFX. |
 | `SALE_ASN_STYLE_HS_CODE_CONFLICT` | Một Style có nhiều HS Code trong file | Dùng cùng một HS Code cho các dòng của cùng Style. |
 | `SALE_ASN_SUMMARY_TOTAL_EMPTY` | Summary Total chưa có dữ liệu | Chờ Summary Total tải xong rồi thử Check giá lại. |
-| `SALE_ASN_TABLE_MAPPING_FAILED` | Không ghép được dòng file với bảng Sale ASN | Kiểm tra PO No. và Style No., sau đó mở Log kỹ thuật. |
+| `SALE_ASN_TABLE_MAPPING_FAILED` | Không ghép được dòng file với bảng Sale ASN | Kiểm tra PO No. và Style No.; nếu vẫn lỗi, bấm Báo lỗi. |
 | `SALE_ASN_TEMPLATE_EXPORT_FAILED` | Không tạo được form Sale ASN | Chọn thư mục có quyền ghi và thử tải form lại. |
 | `SAMPLE_FILES_UNSUPPORTED` | Bản này chưa hỗ trợ kiểm tra file Sample | Cập nhật WFX Smart lên bản mới nhất rồi thử lại. |
 | `SAMPLE_FILE_OPEN_FAILED` | Không thể mở Style từ kết quả Sample | Tìm lại Sample và kiểm tra Style Code trên WFX. |
@@ -543,7 +543,7 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `STYLE_COPY_CHOICE_INVALID` | Lựa chọn Style nguồn không còn hợp lệ | Tìm lại và chọn đúng một Style nguồn trong bảng điều khiển. |
 | `STYLE_COPY_NOT_FOUND` | Không tìm thấy Style nguồn | Kiểm tra Article Name trong danh sách Apparel ở cột Style copy. |
 | `STYLE_COPY_RESULT_DETACHED` | Kết quả Style nguồn đã thay đổi | Tìm lại Style nguồn rồi chọn lại đúng dòng. |
-| `STYLE_FIELD_NOT_AVAILABLE` | Không điền được một trường Style | Giữ form Article đang mở, xem Log kỹ thuật. |
+| `STYLE_FIELD_NOT_AVAILABLE` | Không điền được một trường Style | Giữ form Article đang mở và bấm Báo lỗi để gửi log cho nhóm hỗ trợ. |
 | `STYLE_FILE_EMPTY` | File Tạo Style chưa có dữ liệu | Điền ít nhất một dòng trong sheet Tạo Style rồi chọn lại file. |
 | `STYLE_FILE_HEADERS_INVALID` | Header file Tạo Style không đúng | Tải form mới và giữ nguyên tên, thứ tự các cột. |
 | `STYLE_FILE_INVALID` | File Tạo Style không hợp lệ | Lưu lại bằng định dạng XLSX rồi chọn lại. |
@@ -557,20 +557,20 @@ Dùng để làm gì Nhận biết những trường hợp WFX Smart cần thêm
 | `STYLE_IMPORT_EXPIRED` | Danh sách Tạo Style đã hết hạn | Chọn lại file để tạo danh sách chuẩn bị mới. |
 | `STYLE_OPTIONS_SCAN_FAILED` | Chưa quét được dropdown Style | Giữ Chrome đăng nhập, chọn Group có quyền tạo Style rồi thử lại. |
 | `STYLE_OPTIONS_SCAN_UNSUPPORTED` | Chưa hỗ trợ quét dropdown Style | Cập nhật WFX Smart lên bản mới nhất rồi thử lại. |
-| `STYLE_PREPARE_FAILED` | Không chuẩn bị được form Style | Giữ màn hình WFX, xem Log kỹ thuật rồi thử lại dòng hiện tại. |
+| `STYLE_PREPARE_FAILED` | Không chuẩn bị được form Style | Giữ màn hình WFX rồi thử lại dòng hiện tại; nếu vẫn lỗi, bấm Báo lỗi. |
 | `STYLE_PREPARE_UNSUPPORTED` | Phiên bản chưa hỗ trợ Tạo Style | Cập nhật WFX Smart lên bản mới nhất rồi thử lại. |
 | `STYLE_REQUIRED_FIELD_MISSING` | Style New còn thiếu trường bắt buộc | Điền đủ các cột của dòng New rồi chọn lại file. |
 | `STYLE_ROW_INVALID` | Không tìm thấy dòng Tạo Style | Chọn lại file để làm mới danh sách dòng. |
 | `STYLE_TEMPLATE_SHEET_MISSING` | Thiếu sheet Tạo Style | Tải form mới và nhập dữ liệu vào đúng sheet Tạo Style. |
 | `SUPPLIER_INVOICE_ACTION_NOT_READY` | Nút Delete/Cancel chưa sẵn sàng | Mở lại Supplier Inv List, tìm đúng invoice rồi thử lại. |
-| `SUPPLIER_INVOICE_CANCEL_FAILED` | Không thể Cancel Supplier Invoice | Mở Log kỹ thuật, kiểm tra đúng invoice và quyền thao tác trên WFX. |
+| `SUPPLIER_INVOICE_CANCEL_FAILED` | Không thể Cancel Supplier Invoice | Kiểm tra đúng invoice và quyền thao tác trên WFX; nếu vẫn lỗi, bấm Báo lỗi. |
 | `SUPPLIER_INVOICE_NOT_FOUND` | Không tìm thấy Supplier Invoice | Kiểm tra lại Invoice No. trước khi Cancel. |
 | `SUPPLIER_INVOICE_NOT_READY` | Supplier Inv List chưa sẵn sàng | Chờ WFX tải xong rồi tìm lại Invoice No. cần Cancel. |
 | `SUPPLIER_INVOICE_RESULT_EXPIRED` | Kết quả Supplier Invoice đã thay đổi | Tìm lại Invoice No. rồi chọn đúng một dòng để tiếp tục. |
 | `SUPPLIER_INVOICE_STATUS_NOT_CANCELLABLE` | Status Supplier Invoice không thể xử lý | Chỉ tiếp tục khi Status là Save hoặc Confirm. |
 | `SUPPLIER_MASTER_NOT_READY` | Supplier Master chưa sẵn sàng | Chờ Supplier List và Category tải xong rồi thử lại. |
 | `SUPPLIER_OPEN_FAILED` | Không thể mở Supplier List | Kiểm tra quyền Supplier và menu WFX. |
-| `SUPPLIER_SEARCH_FAILED` | Không thể tìm Supplier | Mở Log kỹ thuật và kiểm tra Category đang thao tác. |
+| `SUPPLIER_SEARCH_FAILED` | Không thể tìm Supplier | Kiểm tra Category đang thao tác; nếu vẫn lỗi, bấm Báo lỗi. |
 | `SUPPLIER_SEARCH_NOT_READY` | Ô tìm Supplier chưa sẵn sàng | Chờ Supplier Master tải xong rồi thử lại. |
 | `SUPPLIER_SEARCH_PARTIAL` | Chưa kiểm tra được toàn bộ Category Supplier | Thử lại để kiểm tra các Category bị lỗi hoặc mở từng Category riêng. |
 | `WEBVIEW2_PROCESS_FAILED` | Giao diện ứng dụng bị lỗi | Ứng dụng tự mở lại sau khi tác vụ đang chạy kết thúc. Nếu không tự mở, hãy thoát từ biểu tượng cạnh đồng hồ rồi mở lại. |

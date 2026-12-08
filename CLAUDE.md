@@ -176,9 +176,11 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   module Indent, `files` cho Xem file Sample). Nhóm lạ bị từ chối. Bấm chip điền
   lại đủ ô + kind rồi chạy đúng nút của form; Cancel Supplier Invoice là thao tác
   phá hủy nên KHÔNG có hàng Gần đây.
-- `Lịch sử hoạt động` chỉ gồm `Tất cả tác vụ` và `Log kỹ thuật`; không tách thêm
-  thẻ `Cần xử lý`. Heartbeat `maintain_session` thành công không ghi `jobs.json`,
-  không thêm log RUN và không thay footer.
+- `Lịch sử hoạt động` chỉ gồm danh sách `Tất cả tác vụ` (nút `Làm mới`, `Xóa
+  lịch sử`); không còn thẻ `Log kỹ thuật` và không tách thẻ `Cần xử lý`.
+  Người dùng không xem log trong app: log đi thẳng lên webhook (xem mục
+  Webhook). Heartbeat `maintain_session` thành công không ghi `jobs.json`,
+  không thêm log RUN, không gửi webhook và không thay footer.
 - Toast hoàn tất phải hiện MỖI khi tác vụ xong, bất kể panel đang mở/foreground,
   đang thu hay người dùng ở WFX/cửa sổ khác. Không được chặn toast theo
   foreground: chặn như vậy làm flow giữ user ở panel im lặng còn flow đưa
@@ -283,11 +285,18 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   dừng ở checkpoint kế tiếp và trả `ACTION_CANCELLED`. Không đóng browser hoặc
   Playwright để ép dừng. Đoạn click/chờ Save phải dùng `cancellation_deferred()`
   để không trả trạng thái hủy khi WFX còn đang ghi dữ liệu.
-- `Log kỹ thuật` cho phép bôi đen/copy. Log mới chỉ tự cuộn khi người dùng đang
-  ở gần cuối và không chọn văn bản. App chạy cả ngày ở khay hệ thống nên `<pre>`
-  log có trần dòng cứng và cắt dòng cũ nhất; `pushLog` chỉ được đụng
-  `childNodes`/`firstChild`, KHÔNG đọc `pre.textContent` trên từng dòng vì getter
-  đó nối lại toàn bộ text node con, làm chi phí ghi log tăng theo bình phương.
+- Log kỹ thuật không còn đẩy sang WebView (`wfxPushLog`/`pushLog` đã gỡ;
+  `PanelApp._push_log` chỉ ghi vào `PanelAPI._log`). `_log` giữ 300 dòng trong
+  bộ nhớ, ghi file xoay vòng `DATA_DIR/logs/wfx-panel.log` (2 MB × 3 bản cũ,
+  `log_file.py`, ngày giờ tới mili giây, đã `sanitize_log_text`) và buffer theo
+  Run ID tối đa `RUN_LOG_LINES` dòng. Dòng của Run ID có dạng
+  `[HH:MM:SS.mmm] +1.25s [TAG] nội dung` (`format_run_log_line`). Engine ghi:
+  `[RUN] Bắt đầu <method> · <request đã che>` (`request_log_summary`: chỉ in
+  giá trị của key whitelist là hằng số/số đếm, key khác chỉ in TÊN), mỗi lần
+  bước/trạng thái/bộ đếm progress đổi một dòng `[STEP n/m stage] state a/b`
+  (KHÔNG in câu progress vì có số PO/Invoice), và khi hỏng thêm `Lý do:` dòng
+  đầu của message, tối đa 6 dòng Playwright `Call log` và `Bước hỏng:` trước
+  dòng `Kết thúc`/`Kiểm tra nền cần chú ý` (dòng này mang cả thời gian chạy).
 - Nội dung hiển thị cho người dùng phải là tiếng Việt Unicode NFC, dùng nhất
   quán `xóa`, `hủy`, `hóa`. Ưu tiên “bảng điều khiển”, “khay hệ thống” và
   “trình duyệt làm việc”; chỉ giữ tiếng Anh khi đó là tên nghiệp vụ hoặc nhãn
@@ -1183,7 +1192,7 @@ Các workflow riêng hiện có:
   `suggestion`, mã kỹ thuật, Run ID và context tài khoản gồm User ID, Company,
   Division. Câu lỗi cho người dùng cố ý bỏ selector/lỗi Playwright gốc, nên lỗi
   TỰ ĐỘNG cũng phải mang đủ chẩn đoán như Báo lỗi một chạm: `log_tail` của đúng
-  Run ID qua `redact_log_lines` (40 dòng × 500 ký tự), `started_at`,
+  Run ID qua `redact_log_lines` (`MAX_REPORT_LOG_LINES` = 150 dòng × 500 ký tự), `started_at`,
   `has_screenshot`, bước hỏng `failed_stage`/`failed_step`/`progress_total` và
   `diagnostics` từ `telemetry.diagnostics()` (whitelist trạng thái trình duyệt,
   phiên, Division, máy + 5 job gần nhất; hai loại tin dùng chung hàm này). Bước
@@ -1198,6 +1207,13 @@ Các workflow riêng hiện có:
   `Automation không trả về mô tả chi tiết`.
 - Background flush phải nhận endpoint đã resolve tại thời điểm lên lịch. Không
   được resolve lại `DEFAULT_WEBHOOK_URL` bên trong thread chạy trễ, vì có thể
+- MỖI lượt chạy qua `_run()` gửi ĐÚNG MỘT event kèm log: lỗi reportable là
+  `automation_error`, mọi lượt còn lại (thành công, lỗi nghiệp vụ, Stop) là
+  `run_log` (`_report_run_log`: method/label/module, `ok`, code, message đã
+  redaction, Run ID, thời gian, `failed_stage` khi hỏng, `request_keys` chỉ
+  TÊN key, tài khoản, máy, `log_tail`). Chỉ lượt THÀNH CÔNG của
+  `SILENT_SUCCESS_RUN_LOG_METHODS` (`maintain_session`) không gửi. Outbox giữ
+  tối đa 300 event và khi đầy bỏ `run_log` cũ nhất trước lỗi/báo lỗi.
   làm payload test bị gửi sang production sau khi monkeypatch/config được hoàn
   nguyên.
 - Pytest phải có autouse fixture tắt `DEFAULT_WEBHOOK_URL` và xoá override
@@ -1212,8 +1228,9 @@ Các workflow riêng hiện có:
   tìm kiếm. Mọi mô tả lỗi phải qua `redact_telemetry_text`. URL chỉ được giữ
   tên trang dạng `[URL đã ẩn: WFXSalesASN.aspx]` (đoạn cuối có đuôi `.aspx`,
   `.ashx`…); host, thư mục, query, fragment luôn bỏ, và đoạn cuối không phải
-  tên trang (REST path có thể mang mã Style) thì ẩn cả URL. Node n8n phải dùng
-  đúng luật này.
+  tên trang (REST path có thể mang mã Style) thì ẩn cả URL. Luật này áp cả
+  cho `ws://`/`wss://` (Playwright call log mang GUID phiên DevTools). Node
+  n8n phải dùng đúng luật này.
 - `notification_text` của n8n tối đa 4.000 ký tự nhưng KHÔNG được cắt từ đầu
   cả tin: phần đầu giữ nguyên, log được thêm từ dòng mới nhất ngược lên tới
   khi hết chỗ, vì lỗi gốc nằm ở các dòng cuối. Đủ log vẫn nằm trong trường
@@ -1225,8 +1242,17 @@ Các workflow riêng hiện có:
   thiếu mapping.
 - Code node n8n chuẩn nằm ở `n8n/wfx-app-normalize-code.js`; workflow import
   hoàn chỉnh nằm ở `n8n/wfx-app-webhook.json`. Hai file phải cùng trả
-  `notification_text`, không giữ `raw_payload`, và trường `message` của lỗi
-  automation cũng phải là bản đã redaction.
+  `notification_text`, `telegram_html`, `notify_telegram`, `sheet_run`,
+  `log_rows`, không giữ `raw_payload`, và trường `message` của lỗi automation
+  cũng phải là bản đã redaction. Workflow: chuẩn hóa → `sheet_run` vào tab
+  Google Sheet `Runs` → `log_rows` (một dòng log một hàng: Run ID, số dòng,
+  thời gian, `+giây`, tag, nội dung) vào tab `Logs` → phản hồi 200 → Telegram
+  chỉ cho `automation_error`/`user_feedback`. Nhánh Logs đặt cao hơn nhánh phản
+  hồi trên canvas: thứ tự thực thi v1 chạy nhánh trên trước, nên app chỉ nhận
+  200 khi log đã vào Sheet (Sheet lỗi → 500 → outbox gửi lại). Node Telegram
+  1.2 mặc định `parse_mode=HTML`, nên PHẢI dùng `telegram_html` (đã escape
+  `& < >`, log trong `<pre>`); gửi `notification_text` thô làm Telegram từ chối
+  mọi tin có `<ws preparing>`/`<bước>`. Không escape MarkdownV2 bằng biểu thức.
 - Buyer/Supplier chỉ được resolve lại frame cùng PartyType với flow ban đầu.
   Search tất cả Supplier Category phải tiếp tục khi một Category lỗi, báo rõ
   kết quả một phần và đếm tổng trước khi giới hạn danh sách hiển thị.

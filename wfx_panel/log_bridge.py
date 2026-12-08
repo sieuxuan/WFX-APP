@@ -71,3 +71,24 @@ def format_log_line(message: str) -> str:
     if _TIMESTAMP_RE.match(text):
         return text
     return f"[{time.strftime('%H:%M:%S')}] {text}"
+
+
+def strip_log_timestamp(line: str) -> str:
+    """Bỏ tiền tố ``[HH:MM:SS]`` (file log tự ghi ngày giờ đầy đủ)."""
+    return _TIMESTAMP_RE.sub("", str(line), count=1).lstrip()
+
+
+def format_run_log_line(message: str, started: float | None) -> str:
+    """Dòng log của một Run ID: ``[HH:MM:SS.mmm] +1.25s nội dung``.
+
+    Mili giây và thời gian tính từ đầu lượt cho thấy flow dồn thời gian vào
+    bước nào — giờ:phút:giây trơn không phân biệt được hai dòng cùng giây.
+    """
+    text = _TIMESTAMP_RE.sub("", sanitize_log_text(message), count=1).lstrip()
+    now = time.time()
+    stamp = time.strftime("%H:%M:%S", time.localtime(now))
+    stamp += f".{int((now % 1) * 1000):03d}"
+    if started is None:
+        return f"[{stamp}] {text}"
+    elapsed = max(0.0, time.monotonic() - started)
+    return f"[{stamp}] +{elapsed:.2f}s {text}"

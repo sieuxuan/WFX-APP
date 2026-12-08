@@ -33,6 +33,7 @@ from wfx_panel.run_policy import (
     SCREENSHOT_METHODS,
     SESSION_LOST,
     SESSION_OK,
+    SILENT_SUCCESS_RUN_LOG_METHODS,
 )
 from wfx_panel.version import APP_VERSION
 
@@ -62,6 +63,9 @@ class AutomationRunEngine:
         # Progress cuối cùng của lượt đang chạy: khi flow hỏng mà không tự trả
         # bước hỏng, đây là manh mối "đang ở bước nào" cho báo lỗi.
         self._last_progress: dict | None = None
+        # Dòng [STEP] gần nhất đã ghi: progress bắn theo từng dòng Excel, chỉ
+        # ghi log khi bước/trạng thái/bộ đếm thật sự đổi.
+        self._last_progress_log = ""
 
 
     def _run(
@@ -111,9 +115,14 @@ class AutomationRunEngine:
         started = time.monotonic()
         started_at = time.strftime("%Y-%m-%dT%H:%M:%S")
         panel._current_run_id = run_id
+        panel._current_run_started = started
         self._last_progress = None
+        self._last_progress_log = ""
         if announce:
-            panel._log(f"[RUN] Bắt đầu {method_name}")
+            panel._log(
+                f"[RUN] Bắt đầu {method_name}"
+                f"{telemetry.request_log_summary(request)}"
+            )
 
         result = self._normalised_result(method_name, action)
         elapsed = time.monotonic() - started
@@ -138,14 +147,18 @@ class AutomationRunEngine:
         }
         self._announce_finish(method_name, result, elapsed, announce)
         panel._current_run_id = None
+        panel._current_run_started = None
 
         # Lịch sử và telemetry là phụ trợ: hỏng thì ghi log, không ném ra bridge.
         if record_job:
             self._append_job_history(
                 run_id, method_name, request, result, started_at, elapsed, screenshot
             )
-        if failed and code not in NON_REPORTABLE_FAILURES:
-            try:
+        # Mỗi lượt chạy gửi ĐÚNG MỘT event kèm log lên webhook (n8n ghi vào
+        # Google Sheet): lỗi cần hỗ trợ là automation_error, mọi lượt còn lại
+        # là run_log. Riêng heartbeat thành công vẫn im lặng tuyệt đối.
+        try:
+            if failed and code not in NON_REPORTABLE_FAILURES:
                 self._report_automation_error(
                     method_name,
                     result,
@@ -156,8 +169,19 @@ class AutomationRunEngine:
                     started_at=started_at,
                     screenshot=screenshot,
                 )
-            except Exception as error:
-                panel._log(f"[RUN] Không xếp được báo lỗi: {type(error).__name__}")
+            elif failed or method_name not in SILENT_SUCCESS_RUN_LOG_METHODS:
+                self._report_run_log(
+                    method_name,
+                    result,
+                    request,
+                    code,
+                    run_id,
+                    elapsed,
+                    started_at=started_at,
+                    screenshot=screenshot,
+                )
+        except Exception as error:
+            panel._log(f"[RUN] Không xếp được log gửi đi: {type(error).__name__}")
 
         self._observe(method_name, result, elapsed, emit_result=emit_result)
         return {**result, **panel._session_status(), **panel._division_state()}
@@ -257,14 +281,27 @@ class AutomationRunEngine:
     def _announce_finish(
         self, method_name: str, result: dict, elapsed: float, announce: bool
     ) -> None:
+        """Dòng kết thúc. Lượt hỏng phải nói VÌ SAO và hỏng ở bước nào.
+
+        Trước đây chỉ ghi mã lỗi: heartbeat hỏng để lại đúng một dòng
+        ``SESSION_CHECK_FAILED`` còn lỗi Playwright gốc (timeout CDP, call log)
+        chỉ nằm trong ``message`` nên log không đủ để debug.
+        """
         panel = self._panel
         code = result.get("code", "UNKNOWN")
+        elapsed_ms = int(elapsed * 1000)
+        failed = not result.get("ok")
+        if failed:
+            for line in telemetry.failure_log_lines(
+                result, self._last_progress
+            ):
+                panel._log(f"[RUN] {line}")
         if announce:
+            panel._log(f"[RUN] Kết thúc {method_name}: {code} ({elapsed_ms} ms)")
+        elif failed:
             panel._log(
-                f"[RUN] Kết thúc {method_name}: {code} ({int(elapsed * 1000)} ms)"
+                f"[SESSION] Kiểm tra nền cần chú ý: {code} ({elapsed_ms} ms)."
             )
-        elif not result.get("ok"):
-            panel._log(f"[SESSION] Kiểm tra nền cần chú ý: {code}.")
 
     def _report_automation_error(
         self,
@@ -319,6 +356,60 @@ class AutomationRunEngine:
                 ),
             },
         )
+        self._schedule_flush()
+
+    def _report_run_log(
+        self,
+        method_name: str,
+        result: dict,
+        request: dict | None,
+        code: str,
+        run_id: str,
+        elapsed: float,
+        *,
+        started_at: str = "",
+        screenshot: str | None = None,
+    ) -> None:
+        """Event ``run_log`` cho lượt không phải lỗi cần hỗ trợ.
+
+        Người dùng không còn xem Log kỹ thuật trong app: log của mọi lượt chạy
+        đi thẳng lên webhook để người hỗ trợ tra trong Google Sheet theo Run ID.
+        """
+        panel = self._panel
+        context = telemetry.automation_error_context(method_name, result, request)
+        telemetry.enqueue(
+            panel._base_dir,
+            {
+                "event_type": "run_log",
+                "app_version": APP_VERSION,
+                "method": method_name,
+                "method_label": context.get("method_label", ""),
+                "module": context.get("module", ""),
+                "filter_kind": context.get("filter_kind", ""),
+                "ok": bool(result.get("ok")),
+                "code": code,
+                "message": telemetry.redact_telemetry_text(
+                    str(result.get("message") or "")
+                )[:500],
+                "run_id": run_id,
+                "started_at": started_at,
+                "elapsed_ms": int(elapsed * 1000),
+                "has_screenshot": bool(screenshot),
+                **(
+                    {}
+                    if result.get("ok")
+                    else telemetry.failure_stage(result, self._last_progress)
+                ),
+                "request_keys": telemetry.request_keys(request),
+                "account": panel._telemetry_account_context(),
+                **telemetry.system_summary(),
+                "log_tail": telemetry.redact_log_lines(panel._run_log_lines(run_id)),
+            },
+        )
+        self._schedule_flush()
+
+    def _schedule_flush(self) -> None:
+        panel = self._panel
         # Chốt endpoint trước khi tạo thread. Nếu test/cấu hình hiện tại
         # đã tắt webhook thì thread chạy trễ cũng không được tự resolve lại
         # DEFAULT_WEBHOOK_URL và gửi payload sang production.
@@ -423,6 +514,12 @@ class AutomationRunEngine:
             "step": step,
             "total": total,
         }
+        # Chỉ ghi định danh bước + bộ đếm "n/m", KHÔNG ghi câu progress: câu đó
+        # mang số PO/Invoice và log này được gửi lên webhook.
+        progress_line = telemetry.progress_log_line(stage, message, step, total, state)
+        if progress_line and progress_line != self._last_progress_log:
+            self._last_progress_log = progress_line
+            panel._log(progress_line)
         if panel._progress_sink is None:
             return
         try:
