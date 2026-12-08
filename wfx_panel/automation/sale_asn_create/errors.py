@@ -166,12 +166,17 @@ def _po_selection_result(
             resume_index=pending_index,
             can_skip=False,
         )
-    if reason.startswith(("qty_mismatch:", "qty_unavailable:")):
+    if reason == "nearby_po":
+        message = (
+            f"{row_label}: WFX chỉ trả mã PO gần giống. "
+            "Kiểm tra mã và số lượng rồi chọn dòng cùng một mã PO hoặc bấm Tìm lại PO."
+        )
+    elif reason.startswith(("qty_mismatch:", "qty_unavailable:")):
         detail = reason.split(":", 1)[1]
         message = (
             f"{row_label}: {detail}. "
             "Hãy chọn các dòng cần thêm ngay trong ứng dụng; automation sẽ tự "
-            "tick và tiếp tục trên WFX."
+            "tick và tiếp tục trên WFX. Nếu danh sách không có dòng phù hợp, hãy bấm Tìm lại PO."
         )
     else:
         message = (
@@ -187,6 +192,7 @@ def _po_selection_result(
         source_row=row.get("source_row"),
         po_no=row.get("po_no"),
         style_no=row.get("style_no"),
+        selection_qty=row.get("qty") if row.get("_separate_line") or reason == "nearby_po" else None,
         reason=reason,
         candidates=rendered_candidates,
         final=final,

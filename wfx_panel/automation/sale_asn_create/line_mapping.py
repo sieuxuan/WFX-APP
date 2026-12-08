@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Sequence
+from decimal import Decimal
 
-from wfx_panel.automation.sale_asn_create.values import _fold, _po_key
+from wfx_panel.automation.sale_asn_create.values import _decimal_or_none, _fold, _po_key
 
 
 def _line_group(row: dict) -> tuple[str, str]:
@@ -38,11 +39,48 @@ def _selection_identity(candidate: dict) -> tuple[str, str, str]:
     )
 
 
+def _can_match_po_group(rows: Sequence[dict]) -> bool:
+    """Cho phép dùng thứ tự WFX khi các dòng trùng Qty không có dữ liệu mâu thuẫn."""
+    if len({_fold(row.get("destination")) for row in rows}) != 1:
+        return False
+    by_qty: dict[Decimal, list[dict]] = defaultdict(list)
+    for row in rows:
+        qty = _decimal_or_none(row.get("qty"))
+        if qty is None or qty <= 0:
+            return False
+        by_qty[qty].append(row)
+    if len(by_qty) == len(rows):
+        return False
+    return all(
+        len({row.get(field) or "" for row in equal_qty}) == 1
+        for equal_qty in by_qty.values()
+        for field in ("price", "fob_price", "service_price", "cargo_ready_date", "container_seal_no")
+    ) and all(
+        len({row[field] for row in equal_qty if row.get(field)}) <= 1
+        for equal_qty in by_qty.values()
+        for field in ("carton", "nw", "gw", "cbm")
+    )
+
+
 def _remember_line_selection(
     bindings: dict, row: dict, candidates: Sequence[dict]
 ) -> None:
+    if candidates and all("_matched_source_row" in candidate for candidate in candidates):
+        for candidate in candidates:
+            source_row = candidate["_matched_source_row"]
+            _remember_line_selection(bindings, {**row, "source_row": source_row}, [
+                {key: value for key, value in candidate.items() if key != "_matched_source_row"}
+            ])
+            bindings[source_row]["matched_as_group"] = True
+        return
+
+    source_row = int(row["source_row"])
+    wfx_po = next(
+        (candidate["_wfx_po_no"] for candidate in candidates if candidate.get("_wfx_po_no")),
+        bindings.get(source_row, {}).get("wfx_po_no"),
+    )
     references: set[str] = set()
-    wanted_po = _po_key(row.get("po_no"))
+    wanted_po = _po_key(wfx_po or row.get("po_no"))
     for candidate in candidates:
         values = candidate.get("cell_values") or ()
         for value in (candidate.get("po_no"), *values):
@@ -53,11 +91,12 @@ def _remember_line_selection(
                 and re.fullmatch(r"PS[WKG]-[^/]+", prefix.strip(), flags=re.IGNORECASE)
             ):
                 references.add(_fold(prefix))
-    source_row = int(row["source_row"])
     bindings[source_row] = {
         "candidates": [dict(candidate) for candidate in candidates],
         "oc_refs": sorted(references),
     }
+    if wfx_po:
+        bindings[source_row]["wfx_po_no"] = wfx_po
     if len(candidates) == 1:
         candidate = candidates[0]
         members = candidate.get("_combined_members", ())
@@ -65,6 +104,17 @@ def _remember_line_selection(
             members = (member,)
         for member in members:
             bindings[member] = {"combined_into": source_row}
+
+
+def _rows_with_wfx_po(rows: Sequence[dict], bindings: dict) -> Sequence[dict]:
+    """Dùng mã PO WFX đã chọn cho Order Details và Shipment Details."""
+    if not any(binding.get("wfx_po_no") for binding in bindings.values()):
+        return rows
+    resolved = []
+    for row in rows:
+        wfx_po = bindings.get(row.get("source_row"), {}).get("wfx_po_no")
+        resolved.append({**row, "_file_po_no": row["po_no"], "po_no": wfx_po} if wfx_po else row)
+    return resolved
 
 
 def _combined_line_owners(bindings: dict) -> dict[int, int]:

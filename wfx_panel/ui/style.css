@@ -2010,7 +2010,7 @@ body.compact-mode .compact-launcher .compact-mark {
     .sale-asn-candidate-list b { color: var(--text); font-weight: 750; }
     .sale-asn-candidate-list span { overflow: hidden; color: var(--text-2); text-overflow: ellipsis; white-space: nowrap; }
     .sale-asn-candidate-list em { color: var(--text-3); font-style: normal; font-variant-numeric: tabular-nums; }
-    .sale-asn-skip-step[hidden] { display: none !important; }
+    .sale-asn-skip-step[hidden], .sale-asn-retry-po[hidden] { display: none !important; }
     .sale-asn-stage-buttons { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 7px; }
     .sale-asn-abandon { justify-self: start; }
     .sale-asn-done { display: grid; gap: 7px; padding: 10px 11px; border-left: 3px solid var(--good); border-radius: 0 9px 9px 0; background: var(--good-soft); }

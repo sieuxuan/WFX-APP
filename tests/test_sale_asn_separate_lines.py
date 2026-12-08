@@ -275,6 +275,40 @@ def test_a_missing_second_color_is_not_hidden_by_reusing_the_first_shipment():
     assert [item["status"] for item in comparisons] == ["ok", "shipment_not_found"]
 
 
+@pytest.mark.parametrize(
+    ("quantities", "last_price", "expected"),
+    [
+        ((2, 2, 8), "24.08", ["ok", "ok", "ok"]),
+        ((4, 2, 2), "24.08", ["ok", "ok", "ok"]),
+        ((2, 2, 8), "25", ["ok", "ok", "mismatch"]),
+        ((2, 4, 2), "25", ["system_price_ambiguous", "ok", "system_price_ambiguous"]),
+    ],
+)
+def test_grouped_selection_checks_mixed_quantities_on_the_same_oc(quantities, last_price, expected):
+    first, _ = _rows()
+    sources = [
+        {**first, "source_row": index, "qty": str(qty)}
+        for index, qty in enumerate(quantities, 2)
+    ]
+    oc = "PSW-EXAMPLE.1"
+    candidates = [
+        {**_candidate(row["source_row"], row["qty"], oc), "_matched_source_row": row["source_row"]}
+        for row in sources
+    ]
+    bindings = {}
+    _remember_line_selection(bindings, first, candidates)
+    shipments = [
+        {"order_no": f"{oc}/{row['po_no']}", "article": row["style_no"],
+         "qty": row["qty"], "price": row["price"]}
+        for row in sources
+    ]
+    shipments[-1]["price"] = last_price
+
+    checked, _ = price_check._price_check_rows(sources, shipments, line_bindings=bindings)
+
+    assert [item["status"] for item in checked] == expected
+
+
 def test_binding_reads_the_oc_for_this_po_and_ignores_slashes_in_a_style():
     state = {}
     candidate = _candidate("1001", 15, "PSG-RR-26-5000.1")

@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.3.1",
+    "date": "2026-12-08",
+    "highlights": [
+      {
+        "title": "Sale ASN tự thêm các dòng trùng số lượng",
+        "body": "Khi các dòng Excel cùng PO và Style khớp số lượng từng dòng trên WFX, ứng dụng có thể thêm cả nhóm trong một lượt và giữ dữ liệu riêng của từng dòng. Nếu cần chọn thủ công, ứng dụng kiểm tra tổng Dispatched Qty trước khi thêm.",
+        "entry": "don-hang-sale-asn"
+      }
+    ]
+  },
+  {
     "version": "1.3.0",
     "date": "2026-12-08",
     "highlights": [

@@ -485,10 +485,16 @@ class PanelAPI:
     def start_sale_asn_create(self, review_token: str, step_by_step: bool = False) -> dict:
         return self._sale_asn.start_sale_asn_create(review_token, step_by_step)
 
-    def continue_sale_asn_create(self, review_token: str, selected_candidate_ids: list[str] | None=None) -> dict:
+    def continue_sale_asn_create(
+        self,
+        review_token: str,
+        selected_candidate_ids: list[str] | None = None,
+        retry_po_search: bool = False,
+    ) -> dict:
         return self._sale_asn.continue_sale_asn_create(
             review_token,
             selected_candidate_ids,
+            retry_po_search,
         )
 
     def skip_sale_asn_create_step(self, review_token: str) -> dict:

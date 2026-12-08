@@ -944,6 +944,53 @@ def test_two_exact_po_rows_matching_total_qty_are_added_without_style(monkeypatc
     assert picked == [[first, second]]
 
 
+@pytest.mark.parametrize("search_fields", [("po",), ("style",)])
+@pytest.mark.parametrize("reference, nearby", [
+    ("779A", True), ("PSW-OC.1/779A", True), ("PSW-OC.1", True), ("778A", False),
+])
+def test_unique_nearby_po_qty_is_used_only_after_po_search(monkeypatch, search_fields, reference, nearby):
+    candidate = _candidate(
+        0, "alternate", po_no=reference, dispatched_qty="779",
+        cell_values=["PSW-OC.1/779A" if nearby else "PSW-OC.1/778A", "779"],
+    )
+    searched, picked = _wire_auto_add(monkeypatch, [candidate])
+
+    added, candidates, reason = po._auto_add_po(
+        PopupFrame(), _row(qty="779"), lambda _m: None, search_fields=search_fields,
+    )
+
+    if nearby and search_fields == ("po",):
+        assert added and reason == "PO"
+        assert candidates == [{**candidate, "po_no": "779A", "_wfx_po_no": "779A"}]
+        assert picked == [candidates]
+    else:
+        assert (added, candidates, reason) == (False, [], "not_found")
+        assert picked == []
+    assert searched == [search_fields]
+
+
+@pytest.mark.parametrize("reserved", [False, True])
+def test_nearby_po_is_never_guessed_when_ambiguous_or_reserved(monkeypatch, reserved):
+    found = [
+        _candidate(0, "a", po_no="779A", dispatched_qty="4"),
+        _candidate(1, "b", po_no="779B", dispatched_qty="4"),
+    ]
+    if reserved:
+        found = found[:1]
+    _, picked = _wire_auto_add(monkeypatch, found)
+    row = _row(qty="4")
+    if reserved:
+        row = po._po_search_row(row, [row, _row(po_no="779A")])
+
+    added, candidates, reason = po._auto_add_po(
+        PopupFrame(), row, lambda _m: None, search_fields=("po",),
+    )
+
+    assert not added and picked == []
+    assert reason == ("not_found" if reserved else "nearby_po")
+    assert [candidate["po_no"] for candidate in candidates] == ([] if reserved else ["779A", "779B"])
+
+
 def test_two_po_rows_with_no_qty_match_are_offered_when_style_is_disabled(monkeypatch):
     first = _candidate(1, "FIRST", po_no="779", dispatched_qty="40")
     second = _candidate(2, "SECOND", po_no="779", dispatched_qty="50")

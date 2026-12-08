@@ -900,7 +900,14 @@ Các workflow riêng hiện có:
   vượt giới hạn số. Dòng Qty chưa có cha đủ PO/Style phải báo lỗi dòng.
   Tổng Qty dùng xuyên suốt tìm PO và Check giá/Qty. Chỉ dòng để trống cả PO và
   Style mới dùng luật cộng Qty; dòng ghi đủ PO/Style luôn giữ giá và Qty riêng.
-  Với cặp PO + Style lặp, ưu tiên tìm OC/GDN riêng theo Qty từng dòng. Khi
+  Với cặp PO + Style lặp, ưu tiên tìm OC/GDN riêng theo Qty từng dòng. Nếu
+  số dòng và từng Qty, kể cả số lần Qty lặp, khớp toàn bộ nhóm còn lại cùng
+  Destination, có thể thêm nhóm trong một lượt và lưu binding riêng. Với Qty
+  bằng nhau, dùng thứ tự dòng WFX nếu giá, ngày, Container/ Seal no giống nhau
+  và các số liệu đóng gói có dữ liệu không mâu thuẫn. Khi chọn thủ công cho
+  một dòng, tổng Dispatched Qty đã biết không được vượt Qty Excel. Nếu đọc
+  đủ Qty thì tổng phải khớp đúng. Nút `Tìm lại PO` chạy lại tìm kiếm ở đúng
+  dòng đang chờ và giữ form cùng các dòng đã thêm. Khi
   không có cách khớp riêng cho dòng hiện tại, được dùng một OC/GDN duy nhất
   có Dispatched Qty bằng tổng của nhiều dòng chưa xử lý cùng PO + Style,
   kể cả khi chúng nằm cách nhau. Chỉ xét tổng theo thứ tự dòng của nhóm.
@@ -934,7 +941,12 @@ Các workflow riêng hiện có:
   đủ ba. Destination trống phải tự bỏ qua tiêu chí này cho đúng dòng đó, đồng
   thời không làm thay đổi cặp Country Of Destination/Final Destination mặc định.
   Vì Search PO của WFX là tìm chứa chuỗi, kết quả phải được lọc lại theo PO No.
-  exact trước khi chọn; `779` không được nhận `779A`.
+  exact trước khi chọn. Kết quả tìm theo Style hoặc Destination cũng xác nhận
+  mã PO từ bảng để ghép được nhóm. Nếu đã tìm theo PO và không có PO gốc
+  hoặc ADD hợp lệ, có thể dùng mã PO gần giống chứa mã cần tìm, như
+  `779A` cho `779`, khi chỉ một tập dòng cùng mã PO khớp Qty. Mã gần giống
+  đã có dòng riêng trong file phải dành cho dòng đó. Giữ mã WFX đã chọn
+  qua lần tiếp tục để điền Order Details và đối chiếu Shipment Details.
   Với Buyer Ref chỉ gồm số, `PO 19942` trên WFX khớp `19942` trong file ở
   các bước tìm PO, Order Details và Check giá / Qty. Giữ nguyên hậu tố ADD.
   Ô gộp `OC No./Buyer Order Ref.` dạng `PSW-…/PO0003760` phải tách phần
@@ -956,8 +968,9 @@ Các workflow riêng hiện có:
   dùng Qty file và Dispatched Qty để tìm một dòng hoặc một tập dòng duy nhất
   có tổng khớp. Khi chỉ có một
   đáp án thì tự select tập đó rồi Add & Continue/OK đúng một lần; tổng của toàn
-  bộ kết quả khớp cũng là một đáp án hợp lệ. Nếu WFX không đọc được Buyer Order
-  Ref exact thì không được xóa sạch kết quả trước khi lớp Qty này chạy. Khi
+  bộ kết quả khớp cũng là một đáp án hợp lệ. Nếu đã tìm theo PO mà WFX không
+  đọc được Buyer Order Ref, có thể đối chiếu Qty trên các dòng chưa đọc được
+  khi không có kết quả PO gốc hoặc ADD hợp lệ. Khi
   thiếu Dispatched Qty, không có tổ hợp khớp hoặc có nhiều tổ hợp cùng khớp,
   phải trả danh sách checkbox vào app. User chọn một hoặc nhiều dòng trong app rồi
   backend xác thực identity từ review token, tự tick đúng checkbox WFX và bấm
@@ -1020,7 +1033,9 @@ Các workflow riêng hiện có:
   OC/GDN tổng. Với nhóm đó, đối chiếu tổng Qty một lần và kiểm Qty theo từng
   giá nếu Shipment Details có đủ dữ liệu. Nếu WFX gộp thành một giá, báo cần
   kiểm tra giá riêng. Các OC đã gắn ở Order
-  Details là bằng chứng ưu tiên khi so khớp; tổng tiền là tổng Qty×Price từng dòng.
+  Details là bằng chứng ưu tiên khi so khớp. Với các dòng đã thêm theo nhóm có
+  gắn đích riêng, ưu tiên Shipment Details cùng Qty trước khi xét tổng nhiều
+  dòng. Tổng tiền là tổng Qty×Price từng dòng.
   Tổng Qty và Qty×Price file phải được so với Total Quantity, Value In Doc Currency và Net Value In
   Doc Currency ở Summary Total; có nút xuất workbook kết quả và không sửa dữ
   liệu WFX. Dòng trống Price chỉ đối chiếu Qty. Nếu thiếu Price ở bất kỳ dòng nào,

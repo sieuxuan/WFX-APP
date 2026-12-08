@@ -22,6 +22,11 @@ if TYPE_CHECKING:
 
 from wfx_panel import constants
 from wfx_panel.automation.sale_asn_create.line_mapping import _separate_line_groups
+from wfx_panel.automation.sale_asn_create.values import (
+    _decimal_display,
+    _decimal_or_none,
+    _po_key,
+)
 from wfx_panel.controllers.document_division import (
     align_division,
     with_document_division_state,
@@ -242,6 +247,7 @@ class SaleASNController:
         continue_existing: bool,
         selected_candidate_ids: list[str] | None = None,
         step_by_step: bool = False,
+        retry_po_search: bool = False,
     ) -> dict:
         panel = self._panel
         token = str(review_token or "").strip()
@@ -272,7 +278,7 @@ class SaleASNController:
         )
         pending_candidates = list(review.get("pending_po_candidates") or ())
         selected_candidates: list[dict] = []
-        if pending_candidates:
+        if pending_candidates and not retry_po_search:
             requested = {
                 str(item).strip() for item in (selected_candidate_ids or ()) if str(item).strip()
             }
@@ -293,6 +299,18 @@ class SaleASNController:
                 for candidate in pending_candidates
                 if str(candidate.get("candidate_id") or "") in requested
             ]
+            alternate_refs = {
+                _po_key(candidate["_wfx_po_no"])
+                for candidate in selected_candidates if candidate.get("_wfx_po_no")
+            }
+            if len(alternate_refs) > 1:
+                return {
+                    "ok": False,
+                    "code": "SALE_ASN_PO_SELECTION_REQUIRED",
+                    "message": "Hãy chọn các dòng cùng một mã PO trên WFX.",
+                    "review_token": token,
+                    "candidates": pending_candidates,
+                }
             if len(selected_candidates) > 1 and any(
                 candidate.get("_combined_members") for candidate in selected_candidates
             ):
@@ -300,6 +318,30 @@ class SaleASNController:
                     "ok": False,
                     "code": "SALE_ASN_PO_SELECTION_REQUIRED",
                     "message": "Hãy chọn đúng một dòng WFX chứa tổng Qty của nhóm PO + Style.",
+                    "review_token": token,
+                    "candidates": pending_candidates,
+                }
+            expected_qty = _decimal_or_none(review.get("pending_po_qty"))
+            known_quantities = [
+                qty for candidate in selected_candidates
+                if (qty := _decimal_or_none(candidate.get("dispatched_qty"))) is not None
+                and qty.is_finite() and qty >= 0
+            ]
+            known_total = sum(known_quantities)
+            qty_complete = len(known_quantities) == len(selected_candidates)
+            if (
+                expected_qty is not None
+                and not any(candidate.get("_combined_members") for candidate in selected_candidates)
+                and (known_total > expected_qty or (qty_complete and known_total != expected_qty))
+            ):
+                total_label = "Tổng Dispatched Qty đã chọn" if qty_complete else "Tổng Dispatched Qty đã biết"
+                return {
+                    "ok": False,
+                    "code": "SALE_ASN_PO_SELECTION_REQUIRED",
+                    "message": (
+                        f"{total_label} là {_decimal_display(known_total)}. "
+                        f"Hãy chọn tổng Qty {_decimal_display(expected_qty)} cho dòng Excel này hoặc bấm Tìm lại PO."
+                    ),
                     "review_token": token,
                     "candidates": pending_candidates,
                 }
@@ -375,6 +417,7 @@ class SaleASNController:
             review["next_index"] = int(result.get("pending_index", start_index))
             review["next_stage"] = "po"
             review["pending_po_candidates"] = list(result.get("candidates") or ())
+            review["pending_po_qty"] = result.get("selection_qty")
             review["pending_po_row"] = {
                 "source_row": result.get("source_row"),
                 "po_no": result.get("po_no"),
@@ -384,6 +427,7 @@ class SaleASNController:
             result["review_token"] = token
         elif result.get("resumable") or result.get("code") == "SALE_ASN_STAGE_READY":
             review.pop("pending_po_candidates", None)
+            review.pop("pending_po_qty", None)
             review.pop("pending_po_row", None)
             review.pop("pending_po_final", None)
             review["next_stage"] = str(result.get("resume_stage") or stage)
@@ -403,11 +447,13 @@ class SaleASNController:
         self,
         review_token: str,
         selected_candidate_ids: list[str] | None = None,
+        retry_po_search: bool = False,
     ) -> dict:
         return self._run_sale_asn_create_review(
             review_token,
             continue_existing=True,
             selected_candidate_ids=selected_candidate_ids,
+            retry_po_search=retry_po_search,
         )
 
     def skip_sale_asn_create_step(self, review_token: str) -> dict:

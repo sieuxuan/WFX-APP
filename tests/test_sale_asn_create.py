@@ -523,24 +523,24 @@ def test_auto_add_po_narrows_by_enabled_fields_in_fixed_order(monkeypatch):
 def test_auto_add_po_rejects_partial_po_match_before_qty_selection(monkeypatch):
     selected = []
     actions = []
-    candidates = [
-        {
-            "row_index": 1,
-            "selection_value": "ORDER-779",
-            # Popup thật có thể làm lệch index do cột checkbox chỉ xuất hiện ở
-            # data row. Exact cell vẫn phải thắng giá trị cột bị đọc nhầm.
-            "po_no": "PSW-BDG-26-4962",
-            "cell_values": ["", "STYLE", "779", "PSW-BDG-26-4962", "3160"],
-            "dispatched_qty": "3160",
-        },
-        {
-            "row_index": 2,
-            "selection_value": "ORDER-779A",
-            "po_no": "PSW-BDG-26-4963",
-            "cell_values": ["", "STYLE", "779A", "PSW-BDG-26-4963", "299"],
-            "dispatched_qty": "299",
-        },
-    ]
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page()
+            page.set_content("""
+                <table>
+                  <tr><th>Style</th><th>Buyer Order Ref.</th><th>PO No.</th><th>Dispatched Qty</th></tr>
+                  <tr><td><input type="checkbox" value="ORDER-779"></td>
+                    <td>FCP-WPKN-P100-U</td><td>779</td><td>PSW-BDG-26-4962</td><td>3160</td></tr>
+                  <tr><td><input type="checkbox" value="ORDER-779A"></td>
+                    <td>FCP-WPKN-P100-U</td><td>779A</td><td>PSW-BDG-26-4963</td><td>3160</td></tr>
+                </table>
+            """)
+            candidates = page.locator("table").evaluate(sale_asn_create._PO_RESULTS_JS)
+        finally:
+            browser.close()
+    assert [item["po_no"] for item in candidates] == ["779", "779A"]
+    assert [item["dispatched_qty"] for item in candidates] == ["3160", "3160"]
 
     class FakeLocator:
         first = property(lambda self: self)
@@ -581,7 +581,7 @@ def test_auto_add_po_rejects_partial_po_match_before_qty_selection(monkeypatch):
     )
 
     assert added is True
-    assert returned == [{**candidates[0], "po_no": "779"}]
+    assert returned == [candidates[0]]
     assert reason == "PO"
     assert selected == ["ORDER-779"]
     assert actions == [sale_asn_create.PO_CONTINUE_SELECTOR]

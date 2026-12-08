@@ -38,8 +38,10 @@ from wfx_panel.automation.sale_asn_create.form import (
     _refresh_existing_new_form,
 )
 from wfx_panel.automation.sale_asn_create.line_mapping import (
+    _can_match_po_group,
     _line_group,
     _remember_line_selection,
+    _rows_with_wfx_po,
     _separate_line_groups,
     _used_line_selections,
 )
@@ -107,19 +109,23 @@ def _confirm_pending_add(frame: Any, pending: _POAddUnconfirmed, separate: bool)
         for candidate in pending.candidates
     }
     present_ids = {str(item["row_id"]) for item in live_rows}
-    if wanted and "" not in wanted and wanted.issubset(present_ids):
+    if wanted and len(wanted) == len(pending.candidates) and "" not in wanted and wanted <= present_ids:
         return True
-    if separate or len(pending.candidates) != 1:
+    if separate or len(pending.candidates) != 1 or pending.candidates[0].get("_wfx_po_no"):
         return False
     # Trong trường hợp WFX dùng định danh khác ở kết quả tìm kiếm và Order
     # Details, chỉ dùng mã PO/Style cho một dòng không lặp.
     return not _missing_order_rows([pending.row], {_line_group(item) for item in live_rows})
 
 
-def _next_uncombined_index(rows: Sequence[dict], start: int, bindings: dict) -> int:
-    while start < len(rows) and bindings.get(rows[start].get("source_row"), {}).get("combined_into"):
+def _next_pending_po_index(rows: Sequence[dict], start: int, bindings: dict) -> int:
+    while start < len(rows) and rows[start].get("source_row") in bindings:
         start += 1
     return min(start, len(rows))
+
+
+def _confirmed_order_rows(rows: Sequence[dict], bindings: dict) -> Sequence[dict]:
+    return _combined_order_rows(_rows_with_wfx_po(rows, bindings), bindings)
 
 
 def run_sale_asn_create(
@@ -145,9 +151,10 @@ def run_sale_asn_create(
     add_po_selected = current_stage == "po"
     shipping_warnings = list((draft or {}).get("shipping_warnings", ()))
     price_check: dict[str, Any] | None = None
-    bindings = line_bindings if line_bindings is not None else {}
+    bindings = line_bindings if line_bindings is not None else (
+        draft.setdefault("line_bindings", {}) if draft is not None else {}
+    )
     separate_groups = _separate_line_groups(rows)
-    line_options = {"line_bindings": bindings} if separate_groups else {}
     po_index = max(0, int(start_index))
     location = "Kết nối WFX"
     active_row: dict = {}
@@ -198,12 +205,12 @@ def run_sale_asn_create(
                 separate = _line_group(active_row) in separate_groups
                 if not _confirm_pending_add(main_frame, uncertain, separate):
                     raise uncertain
-                if separate:
+                if separate or any(item.get("_wfx_po_no") for item in uncertain.candidates):
                     _remember_line_selection(bindings, active_row, uncertain.candidates)
                 draft.pop("unconfirmed_po", None)
                 po_index = min(len(rows), po_index + 1)
 
-            first_pending = _next_uncombined_index(rows, po_index, bindings)
+            first_pending = _next_pending_po_index(rows, po_index, bindings)
             if selected_po_candidates:
                 selected_row = dict(selected_po_row or {})
                 location = _row_label(selected_row)
@@ -227,15 +234,17 @@ def run_sale_asn_create(
                         and bool(selected_po_candidates[0].get("_combined_is_last"))
                     ),
                 )
-                if _line_group(selected_row) in separate_groups:
+                if _line_group(selected_row) in separate_groups or any(
+                    item.get("_wfx_po_no") for item in selected_po_candidates
+                ):
                     _remember_line_selection(bindings, selected_row, selected_po_candidates)
-                first_pending = _next_uncombined_index(rows, first_pending + 1, bindings)
+                first_pending = _next_pending_po_index(rows, first_pending + 1, bindings)
                 po_index = first_pending
                 if first_pending < len(rows):
                     location = f"Mở Add Order Details cho {_row_label(rows[first_pending])}"
                     popup_frame = _ensure_po_popup_for_next_row(
                         context,
-                        _combined_order_rows(rows[:first_pending], bindings),
+                        _confirmed_order_rows(rows[:first_pending], bindings),
                         log,
                     )
             # Vòng lặp nằm hẳn trong guard: ngoài guard thì popup chưa được mở
@@ -245,7 +254,7 @@ def run_sale_asn_create(
                     if existing_form:
                         location = _row_label(rows[first_pending])
                         popup_frame = _ensure_po_popup_for_next_row(
-                            context, _combined_order_rows(rows[:first_pending], bindings),
+                            context, _confirmed_order_rows(rows[:first_pending], bindings),
                             log, main_frame=main_frame,
                         )
                     else:
@@ -256,28 +265,29 @@ def run_sale_asn_create(
                     row = _po_search_row(rows[index], rows)
                     po_index = index
                     location = _row_label(row)
-                    next_index = _next_uncombined_index(rows, index + 1, bindings)
+                    if row.get("source_row") in bindings:
+                        po_index = index + 1
+                        continue
+                    next_index = _next_pending_po_index(rows, index + 1, bindings)
                     final_pending = next_index == len(rows)
+                    if bindings:
+                        row["_used_line_selections"] = _used_line_selections(bindings, int(row["source_row"]))
                     if _line_group(row) in separate_groups:
-                        source_row = int(row["source_row"])
-                        if bindings.get(source_row, {}).get("combined_into"):
-                            po_index = index + 1
-                            continue
                         row["_separate_line"] = True
-                        row["_used_line_selections"] = _used_line_selections(bindings, source_row)
                         remaining = [
                             item for item in rows[next_index:]
                             if item.get("source_row") not in bindings
                         ]
+                        group_members = [item for item in remaining if _line_group(item) == _line_group(row)]
                         quantities = {
-                            int(item["source_row"]): qty for item in remaining
-                            if _line_group(item) == _line_group(row)
-                            and (qty := _decimal_or_none(item.get("qty"))) is not None
+                            int(item["source_row"]): qty for item in group_members
+                            if (qty := _decimal_or_none(item.get("qty"))) is not None
                             and qty > 0
                         }
                         if quantities:
                             row["_remaining_group_quantities"] = quantities
                             row["_remaining_group_is_last"] = len(quantities) == len(remaining)
+                            row["_match_separate_group"] = _can_match_po_group([row, *group_members])
                     _emit_stage_progress(
                         progress,
                         "po",
@@ -304,14 +314,14 @@ def run_sale_asn_create(
                             completed=index,
                             total=len(rows),
                         )
-                    if _line_group(row) in separate_groups:
+                    if _line_group(row) in separate_groups or any(item.get("_wfx_po_no") for item in candidates):
                         _remember_line_selection(bindings, row, candidates)
-                    po_index = _next_uncombined_index(rows, index + 1, bindings)
+                    po_index = _next_pending_po_index(rows, index + 1, bindings)
                     if po_index < len(rows):
                         location = f"Mở Add Order Details cho {_row_label(rows[po_index])}"
                         popup_frame = _ensure_po_popup_for_next_row(
                             context,
-                            rows[: index + 1],
+                            _confirmed_order_rows(rows[:po_index], bindings),
                             log,
                         )
             if step_by_step:
@@ -321,12 +331,14 @@ def run_sale_asn_create(
                     _main_page, order_frame = _frame_with_selector(
                         context, SALE_ASN_STAGE_FRAME_SELECTORS["order_details"], timeout_s=15,
                     )
-                _ensure_order_grid_rows(context, order_frame, _combined_order_rows(rows, bindings), log, search_fields)
+                _ensure_order_grid_rows(context, order_frame, _confirmed_order_rows(rows, bindings), log, search_fields)
                 return _pause_after_stage("po", skipped)
             current_stage = "order_details"
             if draft is None:
                 main_frame = None
 
+        order_rows = _rows_with_wfx_po(rows, bindings)
+        line_options = {"line_bindings": bindings} if separate_groups or order_rows is not rows else {}
         start_stage_index = SALE_ASN_STAGE_ORDER.index(current_stage)
         # Frame chỉ được resolve khi tới bước thật sự chạy. Nếu resolve trước
         # vòng lặp thì một bước đang bị bỏ qua vì tab của nó không hiện vẫn bắt
@@ -346,7 +358,7 @@ def run_sale_asn_create(
                     step,
                     "Đang đối chiếu Shipment Details và Summary Total",
                 )
-                price_check = _check_sale_asn_price_on_page(page, rows, log, **line_options)
+                price_check = _check_sale_asn_price_on_page(page, order_rows, log, **line_options)
                 _emit_stage_progress(
                     progress,
                     step,
@@ -384,18 +396,18 @@ def run_sale_asn_create(
                     main_frame = _ensure_order_grid_rows(
                         context,
                         main_frame,
-                        _combined_order_rows(rows, bindings),
+                        _combined_order_rows(order_rows, bindings),
                         log,
                         search_fields,
                     )
                 else:
                     present = _wait_order_grid(
                         main_frame,
-                        rows,
+                        order_rows,
                         timeout_s=3,
                         allow_incomplete=True,
                     )
-                    missing = _missing_order_rows(rows, present)
+                    missing = _missing_order_rows(order_rows, present)
                     if missing:
                         missing_pos = [
                             str(row.get("po_no") or "") for row in missing
@@ -404,7 +416,7 @@ def run_sale_asn_create(
                             "SALE_ASN_ORDER_ROWS_NOT_FOUND:"
                             + ", ".join(missing_pos[:10])
                         )
-                _fill_order_details(main_frame, rows, log, progress, **line_options)
+                _fill_order_details(main_frame, order_rows, log, progress, **line_options)
             elif step == "style_details":
                 _fill_style_details(main_frame, rows, log, progress)
             elif step == "shipping_info":

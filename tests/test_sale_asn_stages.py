@@ -235,6 +235,127 @@ def test_an_adjacent_pair_keeps_individual_matches_and_never_guesses_between_tot
     assert [item["dispatched_qty"] for item in adds] == (["74", "364"] if separate else [])
 
 
+@pytest.mark.parametrize("unrelated_next", [False, True])
+@pytest.mark.parametrize("search_fields", [("po", "style", "destination"), ("style",)])
+def test_equal_qty_rows_are_added_together_and_kept_as_separate_bindings(
+    monkeypatch, clock, unrelated_next, search_fields,
+):
+    first = {**_rows()[0], "po_no": "PO132975", "style_no": "GMPA14599",
+             "qty": "2", "price": "28.08", "destination": "USA", "carton": "1"}
+    second = {**first, "source_row": 4, "carton": ""}
+    other = {**first, "source_row": 3, "style_no": "GMPA14598", "qty": "8"}
+    rows = [first, other, second] if unrelated_next else [first, second]
+    dispatch_rows = [
+        {"po_no": "PSW-EXAMPLE.1/PO132975", "style_no": "JLD-GMPA14599-VENT SHORTS-MEN",
+         "selection_value": f"774_{index}", "dispatched_qty": "2.0000"}
+        for index in (1001, 1002)
+    ]
+    other_dispatch = {"po_no": "PO132975", "style_no": "GMPA14598",
+                      "selection_value": "774_1003", "dispatched_qty": "8"}
+    adds = []
+    _wire_flow(monkeypatch, clock, _auto_add_po_with_frame_retry=po._auto_add_po_with_frame_retry)
+
+    def search(_frame, row, *, fields):
+        assert row["source_row"] != 4, "Cả hai dòng Qty 2 đã được thêm cùng một lượt"
+        if "style" not in fields and unrelated_next:
+            return [*dispatch_rows, other_dispatch]
+        if row["source_row"] != 2:
+            return [other_dispatch]
+        extra = [{**dispatch_rows[0], "selection_value": "774_1004", "dispatched_qty": "4"}]
+        return [*dispatch_rows, *extra] if unrelated_next else dispatch_rows
+
+    monkeypatch.setattr(po, "_search_po", search)
+    monkeypatch.setattr(po, "_add_selected_po_candidates", lambda _f, _r, chosen, _l, *, final: adds.append(
+        ([item["selection_value"] for item in chosen], final),
+    ))
+    bindings = {}
+
+    result = _run(rows=rows, line_bindings=bindings, search_fields=search_fields)
+    assert result["code"] == "SALE_ASN_FORM_COMPLETED"
+    assert adds == ([(["774_1001", "774_1002"], False), (["774_1003"], True)] if unrelated_next
+                    else [(["774_1001", "774_1002"], True)])
+    assert [bindings[source]["candidates"][0]["selection_value"] for source in (2, 4)] == ["774_1001", "774_1002"]
+    assert all("combined_into" not in bindings[source] for source in (2, 4))
+
+    shipments = [{"order_no": item["po_no"], "article": item["style_no"],
+                  "qty": item["dispatched_qty"], "price": "28.08"} for item in dispatch_rows]
+    checked, totals = price_check._price_check_rows([first, second], shipments, line_bindings=bindings)
+    assert [item["status"] for item in checked] == ["ok", "ok"]
+    assert totals["file_total_qty"] == "4"
+
+
+@pytest.mark.parametrize("different_prices", [False, True])
+def test_equal_qty_rows_still_require_a_choice_when_the_group_is_ambiguous(
+    monkeypatch, clock, different_prices,
+):
+    first = {**_rows()[0], "qty": "2", "price": "28.08"}
+    second = {**first, "source_row": 3, "price": "29" if different_prices else "28.08"}
+    candidates = [
+        {"po_no": first["po_no"], "style_no": first["style_no"], "dispatched_qty": "2",
+         "selection_value": str(index)}
+        for index in range(2 if different_prices else 3)
+    ]
+    _wire_flow(monkeypatch, clock, _auto_add_po_with_frame_retry=po._auto_add_po_with_frame_retry)
+    monkeypatch.setattr(po, "_search_po", lambda *_a, **_k: candidates)
+    monkeypatch.setattr(po, "_add_selected_po_candidates", lambda *_a, **_k: pytest.fail("Nhóm có nhiều cách gán"))
+
+    result = _run(rows=[first, second])
+
+    assert result["code"] == "SALE_ASN_PO_SELECTION_REQUIRED"
+    assert result["reason"] == "ambiguous"
+    assert result["selection_qty"] == "2"
+
+
+@pytest.mark.parametrize("step_by_step", [False, True])
+def test_nearby_po_chosen_by_qty_is_used_through_shipment_check(monkeypatch, clock, step_by_step):
+    row = {**_rows()[0], "po_no": "779", "qty": "2", "price": "28.08"}
+    candidate = {
+        "po_no": "PSW-OC.1/779A", "style_no": row["style_no"],
+        "selection_value": "774_1001", "dispatched_qty": "2",
+    }
+    added = []
+    order_pos = []
+    frame = StubFrame()
+    frame.page = "page"
+    draft = {"token": "test", "bound": True}
+
+    def check(_page, rows, _log, **kwargs):
+        shipments = [{
+            "order_no": candidate["po_no"], "article": row["style_no"], "qty": "2", "price": "28.08",
+        }]
+        comparisons, _ = price_check._price_check_rows(rows, shipments, **kwargs)
+        return {"message": "Đã check", "rows": comparisons}
+
+    _wire_flow(
+        monkeypatch, clock,
+        _find_draft=lambda *_a: frame,
+        _auto_add_po_with_frame_retry=po._auto_add_po_with_frame_retry,
+        _ensure_order_grid_rows=lambda _ctx, current, rows, *_a: (
+            order_pos.extend(item["po_no"] for item in rows) or current
+        ),
+        _fill_order_details=lambda _frame, rows, *_a, **_k: order_pos.extend(item["po_no"] for item in rows),
+        _check_sale_asn_price_on_page=check,
+    )
+    monkeypatch.setattr(po, "_search_po", lambda *_a, **_k: [candidate])
+    monkeypatch.setattr(po, "_add_selected_po_candidates", lambda _f, _r, chosen, _l, **_k: added.extend(chosen))
+
+    args = {"rows": [row], "draft": draft, "skip_stages": ("style_details", "shipping_info"), "step_by_step": step_by_step}
+    result = _run(**args)
+    if step_by_step:
+        assert result["resume_stage"] == "order_details"
+        result = _run(**args, stage="order_details")
+        assert result["resume_stage"] == "price_check"
+        result = _run(**args, stage="price_check")
+
+    assert result["code"] == "SALE_ASN_FORM_COMPLETED"
+    assert [item["po_no"] for item in added] == ["779A"]
+    assert order_pos == ["779A", "779A"]
+    comparison, = result["price_check"]["rows"]
+    assert comparison["status"] == "ok"
+    assert comparison["po_no"] == "779"
+    assert comparison["system_order_nos"] == [candidate["po_no"]]
+
+
 def test_adding_po_without_a_buyer_never_opens_the_browser(monkeypatch, clock):
     world = _wire_flow(monkeypatch, clock)
 

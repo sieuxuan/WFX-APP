@@ -232,6 +232,7 @@ function hideSaleAsnStageAction() {
   if (!action) return;
   action.hidden = true;
   $(".sale-asn-skip-step").hidden = true;
+  $(".sale-asn-retry-po").hidden = true;
   $(".sale-asn-stage-message").textContent = "";
   renderSaleAsnCandidates([]);
   $(".sale-asn-progress-card")?.appendChild(action);
@@ -290,6 +291,7 @@ function showSaleAsnStageAction(stage, { message, manual, canSkip, stageLabel, c
   const skipButton = $(".sale-asn-skip-step");
   skipButton.hidden = !canSkip;
   skipButton.textContent = `Bỏ qua ${stageLabel || "bước này"}`;
+  $(".sale-asn-retry-po").hidden = !manual;
   const continueButton = $('[data-module-action="sale-asn-continue"]');
   continueButton.textContent = manual ? "Thêm dòng đã chọn" : ready ? "Chạy bước này" : "Thử lại bước này";
   continueButton.disabled = Boolean(manual);
@@ -688,15 +690,16 @@ async function startSaleAsnCreate(stepByStep = false) {
   return result;
 }
 
-async function continueSaleAsnCreate() {
+async function continueSaleAsnCreate(retryPoSearch = false) {
   if (!saleAsnReviewToken) return null;
-  const selectedCandidates = selectedSaleAsnCandidateIds();
-  if ($$(".sale-asn-candidate-select").length && !selectedCandidates.length) return null;
+  const selectedCandidates = retryPoSearch ? [] : selectedSaleAsnCandidateIds();
+  if (!retryPoSearch && $$(".sale-asn-candidate-select").length && !selectedCandidates.length) return null;
   saleAsnRunActive = true;
   const result = await call(
     "continue_sale_asn_create",
     saleAsnReviewToken,
     selectedCandidates,
+    retryPoSearch,
   );
   saleAsnRunActive = false;
   renderSaleAsnRunResult(result);

@@ -85,7 +85,7 @@ def _group_file_rows(
     groups: dict[tuple, dict[str, Any]] = {}
     separate = _separate_line_groups(source_rows)
     for index, source in enumerate(source_rows):
-        po_no = str(source.get("po_no") or "").strip()
+        po_no = str(source.get("_file_po_no") or source.get("po_no") or "").strip()
         style_no = str(source.get("style_no") or "").strip()
         folded_po, folded_style = _line_group(source)
         if not folded_po or not folded_style:
@@ -307,7 +307,15 @@ def _price_check_rows(
                 priced = [item for item in candidates if _decimal_or_none(item.get("price")) == file_price]
                 if priced:
                     candidates = priced
-            chosen = _unique_dispatched_qty_subset(candidates, file_qty)
+            chosen = None
+            if binding.get("matched_as_group") and file_qty is not None:
+                # Add PO đã gắn đúng một dòng WFX cho mỗi dòng Excel. Ưu tiên
+                # Qty riêng trước khi xét tổng của các dòng Shipment Details.
+                exact_qty = [item for item in candidates if _decimal_or_none(item.get("qty")) == file_qty]
+                if exact_qty and len({_decimal_or_none(item.get("price")) for item in exact_qty}) == 1:
+                    chosen = exact_qty[:1]
+            if chosen is None:
+                chosen = _unique_dispatched_qty_subset(candidates, file_qty)
             ambiguous = bool(candidates) and chosen is None
             matched = chosen or []
             used.update(item["_shipment_index"] for item in matched)

@@ -7,6 +7,7 @@ trong cell action, các PO trước dùng Add & Continue."""
 from __future__ import annotations
 
 import re
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Sequence
 from decimal import Decimal
 from typing import Any
@@ -82,16 +83,17 @@ _PO_RESULTS_JS = r"""root => {
         // Workbook dùng Buyer Order Ref (ví dụ 779), không phải mã PO/OC hệ
         // thống dạng PSW-BDG-.... Ưu tiên cột Buyer Order Ref dù bảng có một
         // cột "PO No." đứng trước; chỉ fallback khi tenant không có cột Ref.
-        const buyerReferenceIndex = indexFor([
+        const buyerReferencePatterns = [
             /buyer\s*order\s*(ref|reference)/,
             /buyer.*(ref|reference)/,
-        ]);
+        ];
+        const buyerReferenceIndex = indexFor(buyerReferencePatterns);
         const poIndex = buyerReferenceIndex >= 0
             ? buyerReferenceIndex
             : indexFor([/po\s*(no|number)/, /buyer order/]);
         const styleIndex = indexFor([/style/, /article/]);
         const qtyIndex = indexFor([/dispatched\s*qty/, /dispatch\s*qty/, /^qty$/]);
-        const valueFor = (cells, index, patterns) => {
+        const valueFor = (cells, index, patterns, indexedCells) => {
             // Một số tenant thêm cột checkbox chỉ ở data row, làm index của
             // header lệch một ô. Ưu tiên semantic attributes, rồi ghép theo
             // tọa độ ngang của header/cell thay vì tin tuyệt đối vào index.
@@ -109,6 +111,7 @@ _PO_RESULTS_JS = r"""root => {
                     if (value) return value;
                 }
             }
+            if (indexedCells !== cells) return clean(indexedCells[index]?.textContent);
             const header = headerCells[index];
             if (header) {
                 const headerRect = header.getBoundingClientRect();
@@ -127,7 +130,7 @@ _PO_RESULTS_JS = r"""root => {
                     return clean(aligned.textContent);
                 }
             }
-            return clean(cells[index]?.textContent);
+            return cells.length === headerCells.length ? clean(cells[index]?.textContent) : '';
         };
         const candidates = [];
         rows.slice(headerIndex + 1).forEach((row, rowIndex) => {
@@ -138,20 +141,23 @@ _PO_RESULTS_JS = r"""root => {
                 + 'input[type="checkbox"], input[type="radio"]'
             );
             if (!action) return;
+            const actionCell = action.closest('td');
+            const indexedCells = cells.length === headerCells.length + 1
+                && cells.includes(actionCell) && !clean(actionCell.textContent)
+                ? cells.filter(cell => cell !== actionCell)
+                : cells;
             candidates.push({
                 row_index: headerIndex + 1 + rowIndex,
                 selection_name: clean(action.name),
                 selection_value: clean(action.value),
                 selection_order_id: clean(action.getAttribute('orderid')),
-                po_no: valueFor(cells, poIndex, [
-                    /buyer\s*order\s*(ref|reference)/,
-                    /buyer.*(ref|reference)/,
-                    /po\s*(no|number)/,
-                ]),
-                style_no: valueFor(cells, styleIndex, [/style/, /article/]),
+                po_no: valueFor(cells, poIndex, buyerReferenceIndex >= 0
+                    ? buyerReferencePatterns : [/po\s*(no|number)/, /buyer order/],
+                    indexedCells),
+                style_no: valueFor(cells, styleIndex, [/style/, /article/], indexedCells),
                 dispatched_qty: valueFor(cells, qtyIndex, [
                     /dispatched\s*qty/, /dispatch\s*qty/, /^qty$/,
-                ]),
+                ], indexedCells),
                 cell_values: cells.map(cell => clean(cell.textContent)),
                 text: clean(row.textContent),
             });
@@ -679,6 +685,41 @@ def _combined_po_candidates(
     ]
 
 
+def _match_separate_po_group(
+    row: dict, exact: Sequence[dict], expected_qty: Decimal, *, searched_style: bool,
+) -> list[dict]:
+    """Match toàn bộ các dòng còn lại của nhóm, mỗi dòng Excel một dòng WFX."""
+    sources_by_qty: dict[Decimal, deque[int]] = defaultdict(deque)
+    sources_by_qty[expected_qty].append(int(row["source_row"]))
+    for source_row, qty in row["_remaining_group_quantities"].items():
+        sources_by_qty[qty].append(source_row)
+
+    wanted_style = _fold(row.get("style_no"))
+    candidates = [
+        item for item in exact if (
+            _order_style_matches(wanted_style, _fold(item.get("style_no")))
+            or (searched_style and not _fold(item.get("style_no")))
+        )
+    ]
+    eligible = []
+    for item in candidates:
+        qty = _decimal_or_none(item.get("dispatched_qty"))
+        if qty is None or qty <= 0:
+            return []
+        if qty in sources_by_qty:
+            eligible.append((item, qty))
+    expected_counts = {qty: len(sources) for qty, sources in sources_by_qty.items()}
+    if Counter(qty for _, qty in eligible) != expected_counts:
+        return []
+    identities = {_selection_identity(item) for item, _ in eligible}
+    if len(identities) != len(eligible) or any(not value for _, value, _ in identities):
+        return []
+    return [
+        {**item, "_matched_source_row": sources_by_qty[qty].popleft()}
+        for item, qty in eligible
+    ]
+
+
 def _po_reference(value: object) -> str:
     """Tách Buyer Ref khỏi mã OC WFX, giữ nguyên hậu tố ADD."""
     text = str(value or "").strip()
@@ -694,13 +735,26 @@ def _po_reference_matches(value: object, requested_po: str) -> bool:
     return _po_key(value) == requested_po or _po_key(_po_reference(value)) == requested_po
 
 
+def _candidate_po_reference(item: dict) -> str:
+    """Đọc Buyer Ref từ cột PO hoặc một ô ghép OC/Buyer Ref xác định được."""
+    parsed = str(item.get("po_no") or "").strip()
+    if parsed and not re.fullmatch(r"PS[WKG]-[^/]+", parsed, flags=re.IGNORECASE):
+        return _po_reference(parsed)
+    cells = item.get("cell_values")
+    if not isinstance(cells, (list, tuple)):
+        return ""
+    references = {
+        _po_key(reference): reference
+        for value in cells
+        if (reference := _po_reference(value)) and reference != str(value or "").strip()
+    }
+    return next(iter(references.values())) if len(references) == 1 else ""
+
+
 def _po_search_row(row: dict, source_rows: Sequence[dict]) -> dict:
-    """Không dùng ADD cho PO gốc khi file đã dành một dòng riêng cho ADD."""
-    reserved = tuple(
-        key for source in source_rows
-        if (key := _po_key(source.get("po_no"))).endswith(" add")
-    )
-    return {**row, "_reserved_add_refs": reserved} if reserved else dict(row)
+    """Dành các mã PO và ADD có trong file cho đúng dòng Excel."""
+    reserved = {_po_key(source.get("po_no")) for source in source_rows}
+    return {**row, "_reserved_po_refs": reserved}
 
 
 def _auto_add_po(
@@ -736,10 +790,14 @@ def _auto_add_po(
     label = ""
     expected_qty = _decimal_or_none(row.get("qty"))
     group_quantities = row.get("_remaining_group_quantities", {})
+    requested_po = _po_key(row.get("po_no"))
+    reserved_refs = row.get("_reserved_po_refs", set())
     wanted_style = _fold(row.get("style_no"))
     for field in enabled:
         exact: list[dict] = []
         related_add: list[dict] = []
+        nearby: list[dict] = []
+        qty_fallback = False
         active.append(field)
         label = " + ".join(SALE_ASN_PO_SEARCH_LABELS[item] for item in active)
         active_fields = tuple(active)
@@ -764,39 +822,42 @@ def _auto_add_po(
         excluded = {tuple(identity) for identity in row.get("_used_line_selections", ())}
         if excluded:
             last = [candidate for candidate in last if _selection_identity(candidate) not in excluded]
-        if "po" in active_fields:
-            requested_po = _po_key(row.get("po_no"))
+        if "style" in active_fields and wanted_style:
+            last = [
+                item for item in last
+                if not (style := _fold(item.get("style_no"))) or _order_style_matches(wanted_style, style)
+            ]
+        if requested_po:
             raw_count = len(last)
-            raw_candidates = list(last)
-            reserved_add = set(row.get("_reserved_add_refs") or ())
+            unreadable = []
             for item in last:
-                parsed_po = _po_key(item.get("po_no"))
-                cell_values = item.get("cell_values")
-                if not isinstance(cell_values, (list, tuple)):
-                    cell_values = ()
-                cell_match = any(
-                    _po_reference_matches(value, requested_po)
-                    for value in cell_values
-                )
-                if _po_reference_matches(item.get("po_no"), requested_po) or cell_match:
-                    candidate = dict(item)
-                    if parsed_po != requested_po:
-                        # Parser cột là thông tin hiển thị; exact cell match mới
-                        # là bằng chứng chọn dòng. Chuẩn hóa label gửi về app.
-                        candidate["po_no"] = str(row.get("po_no") or "")
-                    exact.append(candidate)
-                elif not requested_po.endswith(" add"):
-                    add_reference = next((
-                        _po_reference(value)
-                        for value in (item.get("po_no"), *cell_values)
-                        if _po_key(_po_reference(value)) == f"{requested_po} add"
-                    ), "")
-                    if add_reference and _po_key(add_reference) not in reserved_add:
-                        related_add.append({**item, "po_no": add_reference})
-                    elif add_reference:
-                        # Không để nhánh fallback khi cột PO khó đọc lấy lại
-                        # một dòng ADD đã được dành cho dòng riêng trong file.
-                        raw_candidates.remove(item)
+                reference = _candidate_po_reference(item)
+                reference_key = _po_key(reference)
+                if reference_key == requested_po:
+                    if _po_key(item.get("po_no")) != requested_po:
+                        item = {**item, "po_no": str(row.get("po_no") or "")}
+                    exact.append(item)
+                elif (
+                    not requested_po.endswith(" add")
+                    and reference_key == f"{requested_po} add"
+                    and reference_key not in reserved_refs
+                ):
+                    related_add.append({**item, "po_no": reference})
+                elif not reference_key:
+                    unreadable.append(item)
+                elif (
+                    "po" in active_fields
+                    and not row.get("_file_po_no")
+                    and requested_po in reference_key
+                    and reference_key not in reserved_refs
+                    and reference_key.endswith(" add") == requested_po.endswith(" add")
+                    and (
+                        not wanted_style
+                        or not (candidate_style := _fold(item.get("style_no")))
+                        or _order_style_matches(wanted_style, candidate_style)
+                    )
+                ):
+                    nearby.append({**item, "po_no": reference, "_wfx_po_no": reference})
             if exact or related_add:
                 last = exact + related_add
                 # Một PO gốc duy nhất đã đúng Qty thì vẫn thêm ngay, không để
@@ -808,11 +869,11 @@ def _auto_add_po(
                 ):
                     last = exact
                     related_add = []
-            else:
-                # WFX có tenant thêm cột checkbox chỉ ở data row, khiến cột
-                # Buyer Order Ref không thể xác định chắc chắn. Không xóa sạch
-                # kết quả trước khi lớp Qty/Dispatched Qty có cơ hội quyết định.
-                last = raw_candidates
+            elif nearby:
+                last = nearby
+            elif "po" in active_fields and unreadable:
+                last = unreadable
+                qty_fallback = True
                 _write_log(
                     log,
                     (
@@ -822,6 +883,8 @@ def _auto_add_po(
                         "Dispatched Qty."
                     ),
                 )
+            else:
+                last = []
             if (exact or related_add) and len(last) != raw_count:
                 _write_log(
                     log,
@@ -831,18 +894,23 @@ def _auto_add_po(
                         f"khớp exact {row.get('po_no')}."
                     ),
                 )
-        if "style" in active_fields and wanted_style:
-            def compatible_style(item: dict) -> bool:
-                style = _fold(item.get("style_no"))
-                return not style or _order_style_matches(wanted_style, style)
-
-            last = [item for item in last if compatible_style(item)]
-            exact = [item for item in exact if compatible_style(item)]
-            related_add = [item for item in related_add if compatible_style(item)]
         _write_log(log, f"[SALE ASN] Dòng {row.get('source_row')}: {label} → {len(last)} kết quả.")
         if not last:
             # Mỗi lượt chỉ thêm điều kiện nên 0 kết quả không thể tăng lại.
             break
+        if last is nearby:
+            if field != enabled[-1]:
+                continue
+            chosen = _unique_dispatched_qty_subset(last, expected_qty)
+            if chosen and len({_po_key(item["_wfx_po_no"]) for item in chosen}) == 1:
+                _write_log(
+                    log,
+                    f"[SALE ASN] Dòng {row.get('source_row')}: WFX trả PO {chosen[0]['po_no']} "
+                    f"cho PO Excel {row.get('po_no')}, khớp Qty {_decimal_display(expected_qty)}.",
+                )
+                _add_selected_po_candidates(frame, row, chosen, log, final=final)
+                return True, chosen, label
+            return False, last, "nearby_po"
         two_valid_po_rows = field == "po" and len(last) == 2 and len(exact) + len(related_add) == 2
         styles = {_fold(item.get("style_no")) for item in last} - {""}
         style_needed = field == "po" and "style" in enabled and wanted_style and (
@@ -855,6 +923,20 @@ def _auto_add_po(
         if style_needed and len(last) == 1:
             continue
         more_filters = field != enabled[-1] and (not two_valid_po_rows or style_needed)
+        if row.get("_match_separate_group") and expected_qty is not None and not more_filters:
+            group_matches = _match_separate_po_group(
+                row, exact, expected_qty, searched_style="style" in active_fields,
+            )
+            if group_matches:
+                _write_log(
+                    log,
+                    f"[SALE ASN] Dòng {row.get('source_row')}: khớp {len(group_matches)} dòng "
+                    "Excel với các dòng WFX cùng PO, Style và Qty; thêm cùng một lượt.",
+                )
+                _add_selected_po_candidates(
+                    frame, row, group_matches, log, final=bool(row["_remaining_group_is_last"]),
+                )
+                return True, group_matches, label
         if group_quantities and expected_qty is not None and expected_qty > 0:
             if field == "po" and "style" in enabled and len(last) == 1:
                 dispatched = _decimal_or_none(last[0].get("dispatched_qty"))
@@ -902,6 +984,8 @@ def _auto_add_po(
         all_dispatched_qty = [
             _decimal_or_none(item.get("dispatched_qty")) for item in last
         ]
+        if qty_fallback and (expected_qty is None or None in all_dispatched_qty):
+            return False, last, "qty_unavailable:chưa đọc được Buyer Order Ref và thiếu Qty để đối chiếu"
         if expected_qty is not None and len(last) >= 2:
             if not all(value is not None for value in all_dispatched_qty):
                 detail = (
@@ -913,6 +997,8 @@ def _auto_add_po(
                     f"[SALE ASN] Dòng {row.get('source_row')}: {detail}; chờ user xác nhận.",
                 )
                 return False, last, f"qty_unavailable:{detail}"
+            if row.get("_separate_line") and all_dispatched_qty.count(expected_qty) > 1:
+                return False, last, "ambiguous"
             total_dispatched_qty = sum(all_dispatched_qty, Decimal("0"))
             if abs(expected_qty - total_dispatched_qty) > Decimal("0.0001"):
                 detail = (

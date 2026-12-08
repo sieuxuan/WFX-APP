@@ -82,6 +82,7 @@ const moduleActions = {
   "sale-asn-start": startSaleAsnCreate,
   "sale-asn-start-stepwise": () => startSaleAsnCreate(true),
   "sale-asn-continue": continueSaleAsnCreate,
+  "sale-asn-retry-po": () => continueSaleAsnCreate(true),
   "sale-asn-skip-step": skipSaleAsnCreateStep,
   "sale-asn-handoff-documents": handoffSaleAsnDocuments,
   "sale-asn-export-price-check": exportSaleAsnPriceCheck,

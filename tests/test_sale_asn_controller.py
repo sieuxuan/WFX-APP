@@ -326,6 +326,76 @@ def test_separate_lines_keep_their_binding_state_when_resuming(api, tmp_path, mo
     assert seen[0] is seen[1]
 
 
+def test_manual_selection_cannot_use_two_qty_two_lines_for_one_excel_line(api, tmp_path, monkeypatch):
+    first = {"source_row": 2, "po_no": "PO132975", "style_no": "GMPA14599", "qty": "2"}
+    _wire_read(monkeypatch, _document(rows=[first, {**first, "source_row": 3}]))
+    monkeypatch.setattr(api, "_run", lambda _m, action, _request=None: action())
+    prepared = api.prepare_sale_asn_create(str(_source(tmp_path)), "BUYER", ["po"])
+    candidates = [
+        {"candidate_id": str(index), "dispatched_qty": "2.0000"} for index in range(2)
+    ]
+    selected = []
+
+    def runner(*_args, **kwargs):
+        if choice := kwargs.get("selected_po_candidates"):
+            selected.extend(choice)
+            return {"ok": True, "code": "SALE_ASN_FORM_COMPLETED"}
+        return {
+            "ok": True, "code": "SALE_ASN_PO_SELECTION_REQUIRED", "selection_qty": "2",
+            "source_row": 2, "po_no": first["po_no"], "style_no": first["style_no"],
+            "candidates": candidates,
+        }
+
+    api._login.run_sale_asn_create = runner
+    token = prepared["review_token"]
+    api.start_sale_asn_create(token)
+
+    rejected = api.continue_sale_asn_create(token, ["0", "1"])
+    assert rejected["code"] == "SALE_ASN_PO_SELECTION_REQUIRED"
+    assert "Dispatched Qty đã chọn là 4" in rejected["message"]
+    assert not selected
+    assert api.continue_sale_asn_create(token, ["0"])["code"] == "SALE_ASN_FORM_COMPLETED"
+    assert selected == candidates[:1]
+
+
+@pytest.mark.parametrize("quantities", [("3", "4"), ("4", "")])
+def test_manual_overage_allows_searching_again_at_the_same_po(api, tmp_path, monkeypatch, quantities):
+    row = {"source_row": 3, "po_no": "PO132975", "style_no": "GMPA14599", "qty": "2"}
+    rows = [{**row, "source_row": 2, "po_no": "OTHER"}, row, {**row, "source_row": 4}]
+    _wire_read(monkeypatch, _document(rows=rows))
+    monkeypatch.setattr(api, "_run", lambda _m, action, _request=None: action())
+    prepared = api.prepare_sale_asn_create(str(_source(tmp_path)), "BUYER", ["po"])
+    candidates = [
+        {"candidate_id": str(index), "dispatched_qty": qty} for index, qty in enumerate(quantities)
+    ]
+    calls = []
+
+    def runner(_xpath, _buyer, _rows, start_index, _log, **kwargs):
+        calls.append((start_index, kwargs))
+        if len(calls) == 1:
+            return {
+                "ok": True, "code": "SALE_ASN_PO_SELECTION_REQUIRED", "selection_qty": "2",
+                "pending_index": 1, "source_row": 3, "po_no": row["po_no"],
+                "style_no": row["style_no"], "candidates": candidates,
+            }
+        return {"ok": True, "code": "SALE_ASN_FORM_COMPLETED"}
+
+    api._login.run_sale_asn_create = runner
+    token = prepared["review_token"]
+    assert api.start_sale_asn_create(token)["code"] == "SALE_ASN_PO_SELECTION_REQUIRED"
+    rejected = api.continue_sale_asn_create(token, ["0", "1"])
+    assert rejected["code"] == "SALE_ASN_PO_SELECTION_REQUIRED"
+    assert "Tìm lại PO" in rejected["message"]
+    assert len(calls) == 1
+
+    assert api.continue_sale_asn_create(token, [], True)["code"] == "SALE_ASN_FORM_COMPLETED"
+    retry_index, retry_kwargs = calls[1]
+    assert retry_index == 1
+    assert retry_kwargs["stage"] == "po"
+    assert retry_kwargs["draft"] is calls[0][1]["draft"]
+    assert not retry_kwargs.get("selected_po_candidates")
+
+
 @pytest.mark.parametrize("buyer", ["ONEILL", "  oneill  "])
 @pytest.mark.parametrize("stage", ["po", "shipping_info"])
 @pytest.mark.parametrize("continuing", [False, True])

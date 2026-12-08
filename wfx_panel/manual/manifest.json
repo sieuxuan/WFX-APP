@@ -539,6 +539,7 @@
               "sale-asn-start",
               "sale-asn-start-stepwise",
               "sale-asn-continue",
+              "sale-asn-retry-po",
               "sale-asn-skip-step",
               "sale-asn-continue-export",
               "sale-asn-order-cancel",

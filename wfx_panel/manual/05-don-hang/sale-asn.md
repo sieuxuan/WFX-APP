@@ -92,6 +92,13 @@ khớp với một dòng WFX có Qty 5. Khi WFX có các dòng riêng xác đị
 từng dòng Excel. Nếu WFX chỉ hiện một giá cho dòng tổng, ứng dụng báo cần
 kiểm tra giá khi Excel có hai giá khác nhau.
 
+Khi cả file và WFX có hai dòng Qty `2` cùng PO, Style và điểm đến, ứng dụng
+có thể thêm cả hai trong một lượt và vẫn lưu hai dòng riêng. Các dòng trùng
+Qty phải có cùng giá, ngày, Container/ Seal no và số liệu đóng gói không mâu
+thuẫn. Kết quả tìm chỉ theo `Style` vẫn có thể được thêm cùng lượt nếu ứng
+dụng xác nhận được đúng mã PO. Bước `Check giá / Qty` đối chiếu riêng mỗi
+dòng đã thêm, kể cả khi cùng một OC có cả Qty giống nhau và Qty khác nhau.
+
 Ứng dụng mặc định tìm PO theo thứ tự `PO` → `Style` → `Destination`. Nếu một
 bước chỉ còn một dòng, ứng dụng chọn và thêm ngay. Nếu tìm theo `PO` có đúng
 hai dòng hợp lệ và tổng `Dispatched Qty` bằng `Qty` của dòng Excel, ứng dụng
@@ -122,6 +129,11 @@ Mọi trạng thái chờ và lỗi hiện ngay bên trong dòng bước đang v
 - **Có nhiều dòng PO chưa thể tự quyết định.** Dòng `Thêm PO` chuyển sang màu
   cảnh báo và liệt kê các lựa chọn ngay trong ứng dụng. Tích một hoặc nhiều dòng
   cần thêm rồi bấm `Thêm dòng đã chọn`; ứng dụng tự xử lý popup WFX và chạy tiếp.
+  Với PO và Style lặp trong file, tổng `Dispatched Qty` đã biết không được vượt
+  `Qty` của dòng Excel đang xử lý, kể cả khi có dòng WFX thiếu số lượng. Khi
+  tất cả dòng đã chọn có số lượng, tổng phải khớp đúng. Nếu danh sách không có
+  lựa chọn phù hợp, kiểm tra dữ liệu trên WFX rồi bấm `Tìm lại PO` để tìm lại
+  cho dòng Excel đang xử lý.
   Nếu muốn bỏ hẳn lượt này để làm lại từ file khác, bấm
   `Chọn file khác`.
 - **Một bước bị lỗi.** Dòng bước đó nêu nguyên nhân, kèm dòng Excel, PO, Style
@@ -317,7 +329,8 @@ Delivery Terms theo mode đó:
 | Ô Buyer viền vàng, không có dấu ✓ | Tên đang gõ chưa khớp Buyer nào. Gõ lại và chọn đúng dòng trong danh sách gợi ý. |
 | File có lỗi | Đọc vị trí ô hoặc dòng trong thông báo, sửa file rồi chọn lại. |
 | Báo một ô số `quá lớn` | Ô Qty, Carton, NW, GW, CBM hoặc giá đang chứa giá trị vượt ngoài phạm vi thực tế (thường do dán nhầm hoặc Excel đổi sang dạng `1E+...`). Nhập lại đúng số rồi chọn file lại. |
-| Có nhiều dòng sau tiêu chí cuối | Ứng dụng ưu tiên PO exact (`779` khác `779A`), rồi dùng `Qty` file để tự chọn một dòng hoặc một tập dòng duy nhất có tổng `Dispatched Qty` khớp. Chỉ khi thiếu Qty, không có tập khớp hoặc có nhiều tập cùng khớp, bạn mới cần chọn dòng trong ứng dụng và bấm `Thêm dòng đã chọn`. |
+| Không có mã PO khớp chính xác | Sau khi tìm theo PO, ứng dụng có thể tự dùng mã gần giống, ví dụ `779A` cho `779`, khi chỉ một lựa chọn cùng mã PO có tổng `Dispatched Qty` khớp. Nếu file có dòng riêng cho `779A`, ứng dụng dành mã đó cho dòng riêng. |
+| Có nhiều dòng sau tiêu chí cuối | Ứng dụng ưu tiên mã PO khớp chính xác, sau đó dùng `Qty` file để tìm một dòng hoặc một tập dòng duy nhất có tổng `Dispatched Qty` khớp. Nếu phải chọn tay, bấm `Thêm dòng đã chọn` sau khi tích dòng phù hợp hoặc bấm `Tìm lại PO` để cập nhật danh sách. |
 | Không tìm thấy PO | Kiểm tra `Tiêu chí tìm PO` trong `Tùy chọn nâng cao` cùng PO No., Style và (nếu có) Destination trong file; bạn có thể tìm và chọn thủ công trên cửa sổ đang mở. |
 | Đã đóng cửa sổ Add PO | Hủy phiên đang chuẩn bị và chạy lại từ file để tránh bỏ sót dòng. |
 | Không xuất được form Order Details | Mở đúng chứng từ có PO và vào tab Order Details rồi bấm xuất lại. |
