@@ -293,6 +293,16 @@ class SaleASNController:
                 for candidate in pending_candidates
                 if str(candidate.get("candidate_id") or "") in requested
             ]
+            if len(selected_candidates) > 1 and any(
+                candidate.get("_combined_members") for candidate in selected_candidates
+            ):
+                return {
+                    "ok": False,
+                    "code": "SALE_ASN_PO_SELECTION_REQUIRED",
+                    "message": "Hãy chọn đúng một dòng WFX chứa tổng Qty của nhóm PO + Style.",
+                    "review_token": token,
+                    "candidates": pending_candidates,
+                }
         runner_kwargs: dict[str, Any] = {
             "stage": stage,
             "skip_stages": skipped_stages,

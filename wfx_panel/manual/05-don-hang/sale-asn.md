@@ -85,19 +85,18 @@ hợp cùng khớp, bạn vẫn cần chọn trong ứng dụng. Nếu file đã
 ứng dụng giữ riêng dòng đó để không lấy trùng cho PO gốc. Bước `Check giá / Qty`
 cũng cộng phần ADD vào PO gốc khi file không ghi riêng ADD.
 
-Nếu WFX có một dòng tổng, ứng dụng có thể thêm dòng đó một lần cho hai dòng
-Excel liền kề có cùng PO và Style. Ví dụ hai dòng có Qty 74 và 364 khớp với
-một dòng WFX có Qty 438. Các dòng nằm cách nhau vẫn được
-tìm theo Qty riêng. Bước `Check giá / Qty` tính tiền theo Qty và giá gốc của
+Nếu WFX có một dòng tổng, ứng dụng có thể thêm dòng đó một lần cho nhiều dòng
+Excel cùng PO và Style, kể cả các dòng nằm cách nhau. Ví dụ năm dòng có Qty 1
+khớp với một dòng WFX có Qty 5. Khi WFX có các dòng riêng xác định được, ứng dụng
+ưu tiên chọn theo Qty riêng. Bước `Check giá / Qty` tính tiền theo Qty và giá gốc của
 từng dòng Excel. Nếu WFX chỉ hiện một giá cho dòng tổng, ứng dụng báo cần
 kiểm tra giá khi Excel có hai giá khác nhau.
 
 Ứng dụng mặc định tìm PO theo thứ tự `PO` → `Style` → `Destination`. Nếu một
 bước chỉ còn một dòng, ứng dụng chọn và thêm ngay. Nếu tìm theo `PO` có đúng
 hai dòng hợp lệ và tổng `Dispatched Qty` bằng `Qty` của dòng Excel, ứng dụng
-thêm cả hai ngay. Nếu tổng lệch và chưa xác định được một dòng khớp `Qty`,
-ứng dụng hiện hai dòng để bạn chọn. Khi cần xác nhận dòng tổng cho hai dòng
-Excel hoặc khi có hơn hai kết quả, ứng dụng có thể lọc tiếp theo `Style` nếu
+thêm cả hai ngay nếu chúng cùng Style. Nếu kết quả có hai Style khác nhau
+hoặc Qty chưa xác định được dòng cần chọn, ứng dụng thử lọc theo `Style` nếu
 tiêu chí này được bật. Nếu sau bước `Style` có
 nhiều dòng và `Qty` trong file xác định được đúng một dòng theo
 `Dispatched Qty`, ứng dụng thêm dòng đó ngay và bỏ qua `Destination`.
@@ -205,8 +204,8 @@ liệu.
   thể để trống.
 - `Style No` được dùng như từ khóa tìm gần đúng. Ví dụ `M Acel Jacket` có thể khớp với Style `JLD-SMOW17905-M ACEL JACKET-MEN` trên WFX.
 - Cho phép nhiều dòng cùng `PO No` + `Style No`, ví dụ khác màu hoặc giá.
-  Mỗi dòng phải có `Qty` lớn hơn 0. Ứng dụng giữ nguyên từng dòng và chọn các
-  bản ghi WFX riêng; không cộng Qty hoặc lấy giá của dòng đầu thay cho dòng sau.
+  Mỗi dòng phải có `Qty` lớn hơn 0. Ứng dụng giữ nguyên dữ liệu từng dòng trong
+  file và chọn bản ghi WFX theo Qty riêng hoặc theo tổng Qty khớp trên WFX.
   Ví dụ `GMPA14590` + `PO133360`: Qty `15`, FOB `24.08` và Qty `117`, FOB
   `23.04` được giữ thành hai dòng riêng. Khi không có lựa chọn duy nhất, ứng
   dụng chờ bạn chọn; di chuột lên lựa chọn để đọc đầy đủ thông tin OC/GDN.
@@ -323,5 +322,7 @@ Delivery Terms theo mode đó:
 | Đã đóng cửa sổ Add PO | Hủy phiên đang chuẩn bị và chạy lại từ file để tránh bỏ sót dòng. |
 | Không xuất được form Order Details | Mở đúng chứng từ có PO và vào tab Order Details rồi bấm xuất lại. |
 | PO trong file Excel không có trên trang | Mở đúng Sale ASN có đủ PO rồi bấm thử lại; app không tự thêm PO khi bước Thêm PO đã được bỏ chọn. |
+| Order Details vẫn thiếu PO sau bước Thêm PO | Kiểm tra dòng Excel và mã PO app báo. Bổ sung dòng còn thiếu trên WFX rồi bấm `Thử lại bước này`. |
+| Cargo Ready Date không sửa được | Nếu WFX đã hiện đúng ngày, app xác nhận và đi tiếp. Nếu ngày còn trống hoặc khác ngày trong file, kiểm tra ngày của dòng PO trên WFX rồi bấm `Thử lại bước này` sau khi xử lý. |
 | Order Details, Style Details hoặc cả tab Shipping Info bị lỗi | Giữ nguyên form WFX, sửa trạng thái/ô đang vướng rồi bấm `Thử lại bước này` ngay trong dòng bước đó; hoặc bấm `Bỏ qua ...` nếu muốn tự điền bước đó. Một field riêng lẻ trong Shipping Info sẽ tự được bỏ qua và báo lại trong thẻ kết quả. |
 | Không tìm thấy đúng form đang làm | Quay lại form Sale ASN còn dang dở trên WFX rồi bấm `Thử lại bước này`. Nếu form đã đóng và mất dữ liệu chưa lưu, bấm `Chọn file khác` để bắt đầu lượt mới. |

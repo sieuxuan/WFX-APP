@@ -293,9 +293,11 @@ def _combined_rows_and_bindings():
     return rows, bindings
 
 
-@pytest.mark.parametrize("split_in_order_grid", [False, True])
-def test_combined_order_details_uses_the_actual_grid_layout(monkeypatch, split_in_order_grid):
+@pytest.mark.parametrize(("split_in_order_grid", "added_by_app"), [(False, True), (False, False), (True, True)])
+def test_combined_order_details_uses_the_actual_grid_layout(monkeypatch, split_in_order_grid, added_by_app):
     rows, bindings = _combined_rows_and_bindings()
+    if not added_by_app:
+        bindings.clear()
     quantities = ["74", "364"] if split_in_order_grid else ["438"]
 
     class Frame:
@@ -332,6 +334,7 @@ def test_combined_order_details_uses_the_actual_grid_layout(monkeypatch, split_i
         assert ("1001", "colTotalNoOfCartons", "15") in writes
         assert all(row_id == "1001" and col != "colFFTextField1" for row_id, col, _ in writes)
         assert len(dates) == 1 and dates[0]["_skip_cargo_ready_date"]
+        assert bindings[3]["combined_into"] == 2
     assert [row["qty"] for row in rows] == ["74", "364"]
 
 

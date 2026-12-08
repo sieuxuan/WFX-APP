@@ -18,7 +18,10 @@ from tests.fakes.module_reflection import patch_automation
 from tests.fakes.wfx_dom import install_fake_clock
 from wfx_panel.automation._common import PlaywrightError, PlaywrightTimeoutError
 from wfx_panel.automation.sale_asn_create.constants import ORDER_GRID_SELECTOR
-from wfx_panel.automation.sale_asn_create.errors import _POSelectionRequired
+from wfx_panel.automation.sale_asn_create.errors import (
+    _CellFillError,
+    _POSelectionRequired,
+)
 
 EDITOR_SELECTOR = "input:not([type='hidden']), textarea, [contenteditable='true']"
 LABEL_SELECTOR = ".lblEditable, .lblEditDatePicker, [contenteditable='true']"
@@ -458,15 +461,19 @@ def test_a_complete_grid_needs_no_repair_at_all(monkeypatch):
     ) == "main"
 
 
+@pytest.mark.parametrize("repair_confirmed", [True, False])
 def test_only_the_missing_pos_are_added_again_and_the_last_one_closes_the_popup(
-    monkeypatch,
+    monkeypatch, repair_confirmed,
 ):
     install_fake_clock(monkeypatch, order_details)
     patch_automation(
         monkeypatch,
         order_details,
         "_wait_order_grid",
-        lambda *_a, **_k: {("779", "")},
+        lambda frame, *_a, **_k: (
+            {("779", ""), ("780", ""), ("781", "")}
+            if frame != "main" and repair_confirmed else {("779", "")}
+        ),
     )
     patch_automation(
         monkeypatch,
@@ -485,23 +492,24 @@ def test_only_the_missing_pos_are_added_again_and_the_last_one_closes_the_popup(
     )
     lines: list[str] = []
 
-    refreshed = order_details._ensure_order_grid_rows(
-        object(),
-        "main",
-        [{"po_no": "779"}, {"po_no": "780"}, {"po_no": "781"}],
-        lines.append,
-    )
+    rows = [{"po_no": "779"}, {"po_no": "780", "source_row": 3}, {"po_no": "781"}]
+    if repair_confirmed:
+        refreshed = order_details._ensure_order_grid_rows(object(), "main", rows, lines.append)
+        assert refreshed == "frame:#sectionOrderDetails"
+        assert lines[-1] == "[SALE ASN] Đã xác nhận đủ PO trong Order Details."
+    else:
+        with pytest.raises(RuntimeError, match="SALE_ASN_ORDER_ROWS_NOT_FOUND:Dòng Excel 3 · PO 780, PO 781"):
+            order_details._ensure_order_grid_rows(object(), "main", rows, lines.append)
 
     assert attempts == [("780", False), ("781", True)]
-    assert refreshed == "frame:#sectionOrderDetails"
     assert any("còn thiếu 2 PO" in line for line in lines)
-    assert lines[-1] == "[SALE ASN] Đã xác nhận đủ PO trong Order Details."
 
 
 def test_repair_reopens_the_popup_when_wfx_already_closed_it(monkeypatch):
     install_fake_clock(monkeypatch, order_details)
     patch_automation(
-        monkeypatch, order_details, "_wait_order_grid", lambda *_a, **_k: set()
+        monkeypatch, order_details, "_wait_order_grid",
+        lambda frame, *_a, **_k: {("779", "")} if frame == "frame:#sectionOrderDetails" else set(),
     )
     seen: list[float] = []
 
@@ -700,6 +708,43 @@ def test_cargo_ready_date_covers_split_and_add_rows_on_wfx(date_case, file_pos, 
             ) == ["35", "5", "5", "8", "5"]
             if date_case != "blank":
                 assert any("toàn bộ 5 dòng Order Details" in line for line in logs)
+        finally:
+            browser.close()
+
+
+@pytest.mark.parametrize("existing_date", ["20 Nov 2026", ""])
+def test_cargo_ready_date_checks_the_value_of_a_read_only_wfx_cell(existing_date):
+    rows = [
+        {"po_no": "PO006109-DE", "style_no": "14340 EDGE STRETCH JACKET M", "cargo_ready_date": "2026-11-20"},
+        {"po_no": "PO006110-DE", "style_no": "14341 EDGE STRETCH JACKET W"},
+    ]
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page()
+            page.set_content(f"""
+                <table id="gridOrderDetails_tblGridContent">
+                  <tr class="trContent">
+                    <td id="colOrderRefNum">PO006109-DE</td>
+                    <td id="colStyle">14340 EDGE STRETCH JACKET M</td>
+                    <td id="colFFDate1"><input value=""></td>
+                  </tr>
+                  <tr class="trContent">
+                    <td id="colOrderRefNum">PO006110-DE</td>
+                    <td id="colStyle">RVR-14341 EDGE STRETCH JACKET W</td>
+                    <td id="colFFDate1"><span class="clsGridLabelContent">{existing_date}</span></td>
+                  </tr>
+                </table>
+            """)
+            if existing_date:
+                order_details._fill_order_cargo_ready_dates(page, rows, lambda _line: None)
+            else:
+                with pytest.raises(_CellFillError, match="SALE_ASN_FIELD_NOT_EDITABLE") as error:
+                    order_details._fill_order_cargo_ready_dates(page, rows, lambda _line: None)
+                assert "PO PO006110-DE" in error.value.location
+                assert "Cargo Ready Date" in error.value.location
+            assert page.locator("td#colFFDate1 input").input_value() == "20 Nov 2026"
+            assert page.locator("td#colFFDate1 span").inner_text() == existing_date
         finally:
             browser.close()
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -32,6 +33,7 @@ from wfx_panel.automation.sale_asn_create.constants import (
 from wfx_panel.automation.sale_asn_create.errors import (
     _filling_cell,
     _POSelectionRequired,
+    _row_label,
 )
 from wfx_panel.automation.sale_asn_create.form import _frame_with_selector
 from wfx_panel.automation.sale_asn_create.line_mapping import (
@@ -485,11 +487,16 @@ def _ensure_order_grid_rows(
         "#sectionOrderDetails",
         timeout_s=PO_POPUP_RECOVERY_TIMEOUT_SECONDS,
     )
-    _wait_order_grid(
+    present = _wait_order_grid(
         refreshed_frame,
         rows,
         timeout_s=ORDER_GRID_SYNC_TIMEOUT_SECONDS,
+        allow_incomplete=True,
     )
+    if missing := _missing_order_rows(rows, present):
+        raise RuntimeError(
+            "SALE_ASN_ORDER_ROWS_NOT_FOUND:" + ", ".join(_row_label(row) for row in missing[:10])
+        )
     _write_log(log, "[SALE ASN] Đã xác nhận đủ PO trong Order Details.")
     return refreshed_frame
 
@@ -528,13 +535,28 @@ def _combined_order_rows(rows: Sequence[dict], bindings: dict) -> Sequence[dict]
     return result
 
 
+def _matching_order_lines(
+    row: dict, records: Sequence[dict], separate_pos: set[str],
+) -> list[dict]:
+    wanted_po, wanted_style = _line_group(row)
+    po_keys = {wanted_po}
+    add_key = f"{wanted_po} add"
+    if add_key not in separate_pos:
+        po_keys.add(add_key)
+    return [
+        record for record in records
+        if record.get("row_id") and _po_key(record.get("po_no")) in po_keys
+        and (not wanted_style or _order_style_matches(wanted_style, _fold(record.get("style_no"))))
+    ]
+
+
 def _resolve_separate_order_lines(
     frame: Frame, rows: Sequence[dict], bindings: dict
-) -> dict:
-    """Gắn từng dòng màu với các OC đã chọn; kiểm tra hết trước khi ghi ô."""
-    groups = _separate_line_groups(rows)
-    if not groups and not any(row.get("_combined_order_line") for row in rows):
-        return {}
+) -> tuple[Sequence[dict], dict]:
+    """Gắn các dòng Excel với OC đã chọn hoặc với Qty trên form đang mở."""
+    repeated_groups = _separate_line_groups(rows)
+    if not repeated_groups:
+        return rows, {}
     records = (
         frame.evaluate(
             _READ_ORDER_DETAILS_JS,
@@ -547,29 +569,36 @@ def _resolve_separate_order_lines(
         or []
     )
     separate_pos = {_po_key(row.get("po_no")) for row in rows}
+    source_groups = defaultdict(list)
+    for row in rows:
+        if _line_group(row) in repeated_groups:
+            source_groups[_line_group(row)].append(row)
+    for parts in source_groups.values():
+        if any(part.get("source_row") in bindings for part in parts):
+            continue
+        first, *members = parts
+        matches = _matching_order_lines(first, records, separate_pos)
+        quantities = [_decimal_or_none(part.get("qty")) for part in parts]
+        if (
+            len(matches) == 1 and all(qty is not None and qty > 0 for qty in quantities)
+            and sum(quantities) == _decimal_or_none(matches[0].get("qty"))
+        ):
+            owner = first["source_row"]
+            bindings[owner] = {"targets": matches}
+            for member in members:
+                bindings[member["source_row"]] = {"combined_into": owner}
+
+    rows = _combined_order_rows(rows, bindings)
+    groups = _separate_line_groups(rows)
     targets: dict[int, list[dict]] = {}
     used: set[str] = set()
     for row in rows:
         if _line_group(row) not in groups and not row.get("_combined_order_line"):
             continue
         source_row = int(row["source_row"])
-        wanted_po, wanted_style = _line_group(row)
         matches = [
-            record
-            for record in records
-            if (
-                _po_key(record.get("po_no")) == wanted_po
-                or (
-                    f"{wanted_po} add" not in separate_pos
-                    and _po_key(record.get("po_no")) == f"{wanted_po} add"
-                )
-            )
-            and (
-                not wanted_style
-                or _order_style_matches(wanted_style, _fold(record.get("style_no")))
-            )
-            and record.get("row_id")
-            and str(record["row_id"]) not in used
+            record for record in _matching_order_lines(row, records, separate_pos)
+            if str(record["row_id"]) not in used
         ]
         binding = bindings.get(source_row) or {}
         chosen_ids = {
@@ -577,10 +606,16 @@ def _resolve_separate_order_lines(
             for candidate in binding.get("candidates", ())
         }
         stored_ids = {str(target["row_id"]) for target in binding.get("targets", ())}
+        chosen_quantities = [
+            _decimal_or_none(item.get("qty")) for item in matches if str(item["row_id"]) in chosen_ids
+        ]
+        expected = _decimal_or_none(row.get("qty"))
         known_ids = (
             chosen_ids
             if chosen_ids
             and chosen_ids.issubset({str(item["row_id"]) for item in matches})
+            and all(qty is not None for qty in chosen_quantities)
+            and sum(chosen_quantities) == expected
             else stored_ids
         )
         refs = set(binding.get("oc_refs") or ())
@@ -611,7 +646,6 @@ def _resolve_separate_order_lines(
                     priced, _decimal_or_none(row.get("qty"))
                 )
         quantities = [_decimal_or_none(item.get("qty")) for item in chosen or ()]
-        expected = _decimal_or_none(row.get("qty"))
         if (
             not chosen
             or expected is None
@@ -626,7 +660,12 @@ def _resolve_separate_order_lines(
         used.update(str(item["row_id"]) for item in chosen)
     for source_row, chosen in targets.items():
         bindings.setdefault(source_row, {})["targets"] = chosen
-    return targets
+    return rows, targets
+
+
+def _set_cargo_ready_date(frame: Frame, cell: Locator, value: str) -> None:
+    if not _table_value_matches(value, cell.evaluate(_READ_TABLE_CELL_JS)):
+        _edit_marked_table_cell(frame, value)
 
 
 def _copy_cargo_ready_date(frame: Frame, cells: Locator, value: str, count: int) -> Sequence[int]:
@@ -639,7 +678,8 @@ def _copy_cargo_ready_date(frame: Frame, cells: Locator, value: str, count: int)
     marked = first.evaluate(_MARK_CARGO_READY_DATE_CELL_JS)
     if not marked.get("ok"):
         return all_rows
-    _edit_marked_table_cell(frame, value)
+    with _filling_cell(marked, "Cargo Ready Date"):
+        _set_cargo_ready_date(frame, first, value)
     if not copy_below.count():
         return all_rows
     _click_dom_action(copy_below)
@@ -685,7 +725,8 @@ def _fill_order_cargo_ready_dates(
     if count > 1 and not skipped_targets and all(date == default_date for _, _, date in dates):
         indexes = _copy_cargo_ready_date(frame, cells, default_date, count)
     for index in indexes:
-        marked = cells.nth(index).evaluate(_MARK_CARGO_READY_DATE_CELL_JS)
+        cell = cells.nth(index)
+        marked = cell.evaluate(_MARK_CARGO_READY_DATE_CELL_JS)
         if not marked.get("ok"):
             raise RuntimeError(f"SALE_ASN_TABLE_MAPPING_FAILED:{marked.get('reason')}")
         po_key = _po_key(marked.get("po_no"))
@@ -694,7 +735,7 @@ def _fill_order_cargo_ready_dates(
             continue
         if (specific := dates_by_target.get(str(marked.get("row_id") or ""))):
             with _filling_cell(marked, "Cargo Ready Date"):
-                _edit_marked_table_cell(frame, specific)
+                _set_cargo_ready_date(frame, cell, specific)
             continue
         matches = [item for item in dates if item[0] == po_key]
         if not matches:
@@ -707,7 +748,7 @@ def _fill_order_cargo_ready_dates(
             if len(specific_dates) > 1:
                 raise RuntimeError("SALE_ASN_TABLE_MAPPING_FAILED:cargo-ready-date-ambiguous")
             value = next(iter(specific_dates), default_date)
-            _edit_marked_table_cell(frame, value)
+            _set_cargo_ready_date(frame, cell, value)
     if skipped_targets:
         _write_log(
             log,
@@ -728,9 +769,13 @@ def _fill_order_details(
 ) -> None:
     separate_pos = {_po_key(row.get("po_no")) for row in rows}
     bindings = line_bindings if line_bindings is not None else {}
-    combined_rows = _combined_order_rows(rows, bindings)
-    targets = _resolve_separate_order_lines(frame, combined_rows, bindings)
+    combined_rows, targets = _resolve_separate_order_lines(frame, rows, bindings)
     source_rows = {row.get("source_row"): row for row in rows}
+    combined_parts = defaultdict(list)
+    owners = _combined_line_owners(bindings)
+    for row in rows:
+        if (owner := owners.get(row.get("source_row"))) is not None:
+            combined_parts[owner].append(row)
     fill_rows = []
     for row in combined_rows:
         if not row.get("_combined_order_line"):
@@ -742,19 +787,20 @@ def _fill_order_details(
             fill_rows.append(row)
             continue
         # Một checkbox có thể bung thành các dòng riêng sau khi thêm vào WFX.
-        # Ghi theo Qty của từng dòng Excel nếu nhận diện được cả hai đích.
-        first, second = source_rows[source_row], source_rows[source_row + 1]
+        # Ghi riêng khi xác định được đích theo Qty của mỗi dòng Excel.
+        parts = [source_rows[source_row], *combined_parts[source_row]]
         candidates = [{**item, "dispatched_qty": item.get("qty")} for item in chosen]
-        first_targets = _unique_dispatched_qty_subset(candidates, _decimal_or_none(first["qty"]))
-        if not first_targets:
-            raise RuntimeError(
-                f"SALE_ASN_TABLE_MAPPING_FAILED:Dòng {source_row}–{source_row + 1} · "
-                f"{row['po_no']}: không xác định được đích riêng trong Order Details."
-            )
-        first_ids = {item["row_id"] for item in first_targets}
-        targets[source_row] = first_targets
-        targets[source_row + 1] = [item for item in chosen if item["row_id"] not in first_ids]
-        fill_rows.extend((first, second))
+        for part in parts:
+            chosen_part = _unique_dispatched_qty_subset(candidates, _decimal_or_none(part.get("qty")))
+            if not chosen_part:
+                raise RuntimeError(
+                    f"SALE_ASN_TABLE_MAPPING_FAILED:{_row_label(part)}: "
+                    "không xác định được đích riêng trong Order Details."
+                )
+            targets[part["source_row"]] = chosen_part
+            used_ids = {item["row_id"] for item in chosen_part}
+            candidates = [item for item in candidates if item["row_id"] not in used_ids]
+        fill_rows.extend(parts)
     columns = ORDER_FIELD_COLUMNS
     if first_container_row := next(
         (row for row in fill_rows if str(row.get("container_seal_no") or "").strip()), None
