@@ -310,6 +310,11 @@ DIAGNOSTIC_FAILURES = frozenset(
     }
 )
 
+# Mọi lượt chạy gửi event ``run_log`` kèm log lên webhook (Google Sheet), trừ
+# lượt THÀNH CÔNG của các method này: heartbeat chạy mỗi 4 phút cả ngày, gửi
+# nó chỉ làm Sheet ngập dòng vô nghĩa. Lượt hỏng của chúng vẫn được gửi.
+SILENT_SUCCESS_RUN_LOG_METHODS = frozenset({"maintain_session"})
+
 # Các flow này điều hướng tab WFX chính ra khỏi Catalog. Xóa dấu "Master đã
 # chuẩn bị" ngay khi flow thành công để lần Search Catalog kế tiếp tự mở đúng
 # List, thay vì thử dùng một grid cũ không còn tồn tại.

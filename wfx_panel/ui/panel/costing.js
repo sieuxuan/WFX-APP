@@ -64,7 +64,7 @@ function renderCostingPlan(result) {
   const warning = $(".catalog-costing-warnings");
   warning.hidden = warningCount === 0;
   warning.textContent = warningCount
-    ? `${warningCount} mục sẽ không được ghi. Xem Log kỹ thuật trước.`
+    ? `${warningCount} mục sẽ không được ghi. Kiểm tra lại file trước khi Apply.`
     : "";
   $(".catalog-costing-apply").disabled =
     !costingPlanToken

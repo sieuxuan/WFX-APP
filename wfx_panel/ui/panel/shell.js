@@ -90,20 +90,6 @@ function selectSettingsTab(name) {
   });
 }
 
-function selectActivityTab(name) {
-  const selected = ["jobs", "log"].includes(name)
-    ? name
-    : "jobs";
-  $$(".activity-tabs button").forEach((button) => {
-    const on = button.dataset.activityTab === selected;
-    button.setAttribute("aria-selected", String(on));
-    button.tabIndex = on ? 0 : -1;
-  });
-  $$("[data-activity-view]").forEach((view) => {
-    view.hidden = view.dataset.activityView !== selected;
-  });
-}
-
 // Điều hướng tablist bằng phím mũi tên (WAI-ARIA), giữ roving tabindex.
 function bindTablistKeys(container, onSelect) {
   if (!container) return;

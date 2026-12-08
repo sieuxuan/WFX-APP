@@ -756,7 +756,11 @@ def test_denied_division_reaches_ui_without_relogin_or_error_report(tmp_path, mo
     login.calls.clear()
     seen = collect_results(api)
     reports = []
-    monkeypatch.setattr(telemetry, "enqueue", lambda *_a, **_k: reports.append(True))
+    monkeypatch.setattr(
+        telemetry,
+        "enqueue",
+        lambda _base, event, **_k: reports.append(event["event_type"]),
+    )
     message = "Tài khoản WFX hiện tại không có quyền truy cập Division KNIT."
 
     def deny_division(key, log):
@@ -783,7 +787,8 @@ def test_denied_division_reaches_ui_without_relogin_or_error_report(tmp_path, mo
     assert login.calls == [("switch_division", "knit")]
     assert seen[-1][0] == "switch_division"
     assert seen[-1][1]["message"] == message
-    assert reports == []
+    # Thiếu quyền là kết quả nghiệp vụ: chỉ có log lượt chạy, không có báo lỗi.
+    assert reports == ["run_log"]
     history = job_history.list_jobs(tmp_path)[0]
     assert history["code"] == "DIVISION_ACCESS_DENIED"
     assert history["requires_attention"] is False
@@ -1260,7 +1265,7 @@ def test_flow_b1_initial_state_contract(tmp_path):
         "app_version", "user_id", "has_credentials", "theme", "hotkey",
         "hotkey_label", "autostart", "start_hidden", "toast_enabled",
         "focus_chrome_on_module", "always_on_top", "favorite_module_ids",
-        "module_groups", "divisions", "jobs", "logs", "admin_access",
+        "module_groups", "divisions", "jobs", "admin_access",
         "admin_mode", "session_active", "chrome_alive", "current_division",
     }
     assert required <= set(state)

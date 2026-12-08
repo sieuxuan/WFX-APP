@@ -1,5 +1,5 @@
 {
-  "name": "WFX App - Nhận góp ý và báo lỗi",
+  "name": "WFX App - Log, báo lỗi và góp ý",
   "nodes": [
     {
       "parameters": {
@@ -11,7 +11,7 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        -480,
+        -720,
         0
       ],
       "id": "b1647bbc-4b64-4e9b-b9c1-5cff62e7d57f",
@@ -20,12 +20,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// Dán toàn bộ file này vào Code node \"Chuẩn hóa thông tin WFX\" của n8n.\n// Telegram node chỉ cần dùng: {{$json.notification_text}}\n\nconst source = ($json.body && typeof $json.body === 'object')\n  ? $json.body\n  : $json;\nconst diagnostics = (\n  source.diagnostics && typeof source.diagnostics === 'object'\n)\n  ? source.diagnostics\n  : {};\nconst account = (source.account && typeof source.account === 'object')\n  ? source.account\n  : {};\n\nconst methodLabels = {\n  login: 'Đăng nhập WFX',\n  check_session: 'Kiểm tra phiên WFX',\n  open_chrome: 'Mở trình duyệt automation',\n  open_module: 'Mở module',\n  prepare_catalog: 'Chuẩn bị Catalog',\n  browse_catalog: 'Mở Catalog List',\n  catalog_action: 'Tìm trong Catalog',\n  find_code: 'Tìm Style Code',\n  find_buyer_reference: 'Tìm Buyer Reference',\n  open_catalog_destination: 'Mở Costing/BOM',\n  download_catalog_file: 'Tải file Catalog',\n  open_sale_asn_new: 'Mở Sale ASN mới',\n  open_sample_new: 'Mở Sample Order mới',\n  search_oc: 'Tìm trong OC List',\n  search_sample: 'Tìm trong Sample List',\n  search_sale_asn: 'Tìm trong Sale ASN List',\n  prepare_sale_asn_documents: 'Tải Documents Sale ASN',\n  save_sale_asn_documents: 'Lưu Documents Sale ASN',\n  search_rmpo: 'Tìm trong RMPO List',\n  search_indent: 'Tìm trong Indent List',\n  open_module_new: 'Mở màn New của module',\n  open_supplier_category: 'Mở Supplier List',\n  find_supplier: 'Tìm Supplier',\n  find_supplier_in_category: 'Tìm Supplier theo Category',\n  find_buyer: 'Tìm Buyer',\n  toggle_company_foc: 'Đổi FOC trong Company Setup',\n  switch_division: 'Đổi Division',\n};\n\nconst methodContexts = {\n  search_oc: { module: 'OC List', filter: 'OC No. / Style' },\n  search_sample: {\n    module: 'Sample List',\n    filter: 'Sample Order No. / Style / Created By',\n  },\n  search_sale_asn: {\n    module: 'Sale ASN',\n    filter: 'Invoice No. / Style',\n  },\n  prepare_sale_asn_documents: {\n    module: 'Sale ASN',\n    filter: 'Invoice No. / Buyer Order Ref/OC No.',\n  },\n  save_sale_asn_documents: { module: 'Sale ASN', filter: '' },\n  search_rmpo: { module: 'RMPO List', filter: 'Supplier / RMPO No.' },\n  search_indent: {\n    module: 'Indent List / User Indent',\n    filter: 'Supplier / Article / Indent No. / Style',\n  },\n  find_supplier: { module: 'Supplier List', filter: 'Company Name' },\n  find_supplier_in_category: {\n    module: 'Supplier List',\n    filter: 'Company Name',\n  },\n  find_buyer: { module: 'Buyer List', filter: 'Company Name' },\n  toggle_company_foc: { module: 'Company Setup', filter: '' },\n};\n\n// Mapping này giúp webhook của các bản app cũ vẫn có thông báo dễ hiểu.\nconst errorCodes = {\n  DIVISION_CHANGE_NOT_CONFIRMED: {\n    title: 'WFX chưa xác nhận đổi Division',\n    suggestion: 'Kiểm tra menu Division trên WFX rồi thử lại.',\n  },\n  DIVISION_CHANGE_FAILED: {\n    title: 'Không thể đổi Division',\n    suggestion: 'Kiểm tra phiên WFX và menu Division rồi thử lại.',\n  },\n  MODULE_NOT_FOUND: {\n    title: 'Không tìm thấy menu module',\n    suggestion: 'Kiểm tra quyền tài khoản và menu WFX rồi thử lại.',\n  },\n  MODULE_FAILED: {\n    title: 'Không thể thao tác module WFX',\n    suggestion: 'Mở Log kỹ thuật để xem bước và lỗi gốc cuối cùng.',\n  },\n  MODULE_SEARCH_NOT_READY: {\n    title: 'Ô tìm kiếm của module chưa sẵn sàng',\n    suggestion: 'Bấm List, chờ danh sách tải xong rồi thử tìm lại.',\n  },\n  MODULE_SEARCH_NOT_CONFIRMED: {\n    title: 'WFX chưa xác nhận kết quả tìm kiếm',\n    suggestion: 'Kiểm tra màn List và thử lại sau khi grid tải xong.',\n  },\n  MODULE_SEARCH_FAILED: {\n    title: 'Không thể thao tác ô tìm kiếm',\n    suggestion: 'Mở Log kỹ thuật để xem lỗi gốc rồi thử lại.',\n  },\n  FLOATING_FILTER_NOT_READY: {\n    title: 'Floating Filter chưa sẵn sàng',\n    suggestion: 'Chờ danh sách tải xong, bật Floating Filter rồi thử lại.',\n  },\n  SALE_ASN_REPORT_NOT_READY: {\n    title: 'Report Sale ASN chưa sẵn sàng',\n    suggestion: 'Chờ Documents/Report Viewer load xong rồi thử lại.',\n  },\n  SALE_ASN_REPORT_DOWNLOAD_FAILED: {\n    title: 'Không tải được report Sale ASN',\n    suggestion: 'Kiểm tra hai report và quyền export Excel.',\n  },\n  SALE_ASN_REPORT_MERGE_FAILED: {\n    title: 'Không ghép được hai report Sale ASN',\n    suggestion: 'Mở Log kỹ thuật và dùng Run ID để kiểm tra.',\n  },\n  SALE_ASN_DOCUMENTS_SAVE_FAILED: {\n    title: 'Không lưu được file Documents Sale ASN',\n    suggestion: 'Chọn thư mục có quyền ghi và thử lại.',\n  },\n  SUPPLIER_SEARCH_PARTIAL: {\n    title: 'Chưa kiểm tra được toàn bộ Category Supplier',\n    suggestion: 'Thử lại hoặc mở từng Category bị lỗi để kiểm tra riêng.',\n  },\n  PANEL_ERROR: {\n    title: 'Ứng dụng gặp lỗi khi chạy tác vụ',\n    suggestion: 'Mở Log kỹ thuật và dùng Run ID để đối chiếu.',\n  },\n};\n\nconst eventType = String(source.event_type || 'unknown');\nconst eventLabel = eventType === 'user_feedback'\n  ? (source.kind === 'bug' ? 'Báo lỗi từ người dùng' : 'Góp ý tính năng')\n  : eventType === 'automation_error'\n    ? 'Lỗi automation'\n    : 'Sự kiện khác';\nconst method = String(source.method || '');\nconst methodLabel = String(\n  source.method_label || methodLabels[method] || method || 'Tác vụ WFX',\n);\nconst code = String(source.code || '');\nconst mappedError = errorCodes[code] || {};\nconst methodContext = methodContexts[method] || {};\nconst moduleName = String(source.module || methodContext.module || '');\nconst filterKind = String(source.filter_kind || methodContext.filter || '');\n// Giống redact_telemetry_text của app: chỉ giữ tên trang WFX (.aspx…), bỏ\n// host, thư mục, query và fragment.\nconst redactUrl = (url) => {\n  const address = url.split(/[?#]/)[0];\n  const segments = address.split('://').pop().split('/').slice(1);\n  const name = (segments.length ? segments[segments.length - 1] : '')\n    .replace(/[.,;:)\\]}]+$/, '');\n  return /^[\\w-]{1,80}\\.(aspx|ashx|asmx|axd|html?|svc)$/i.test(name)\n    ? `[URL đã ẩn: ${name}]`\n    : '[URL đã ẩn]';\n};\nconst redactAutomationText = (value) => String(value || '')\n  .replace(/https?:\\/\\/[^\\s<>'\"]+/gi, redactUrl)\n  .replace(\n    /\\b(password|passwd|pwd|cookie|session[_\\s-]?id|login[_\\s-]?id|query|article[_\\s-]?code|buyer[_\\s-]?reference|style[_\\s-]?code)\\b\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|[^\\s,;]+)/gi,\n    '$1=[đã ẩn]',\n  )\n  .replace(\n    /\\bcode\\s+(chính\\s+xác|cần\\s+tìm)\\s*:\\s*[^\\s,;]+/gi,\n    'Code [đã ẩn]',\n  );\nconst errorTitle = String(\n  source.error_title\n    || mappedError.title\n    || `${methodLabel} chưa hoàn tất`,\n);\nconst fallbackErrorDetail = (() => {\n  if (['MODULE_SEARCH_NOT_READY', 'MODULE_LIST_NOT_OPEN'].includes(code)) {\n    const target = filterKind ? `ô ${filterKind}` : 'ô tìm kiếm';\n    const location = moduleName ? ` trong ${moduleName}` : '';\n    return `Không tìm thấy ${target}${location}; màn List có thể chưa mở hoặc chưa tải xong.`;\n  }\n  if (code === 'MODULE_SEARCH_NOT_CONFIRMED') {\n    const target = filterKind ? ` theo ${filterKind}` : '';\n    const location = moduleName ? ` trong ${moduleName}` : '';\n    return `WFX chưa xác nhận kết quả tìm kiếm${target}${location}.`;\n  }\n  if (['open_module', 'open_module_new'].includes(method)) {\n    const target = moduleName || 'module được chọn';\n    return `Không thể mở ${target}; menu hoặc frame WFX chưa sẵn sàng (mã ${code || 'UNKNOWN'}).`;\n  }\n  if (method === 'switch_division') {\n    return `WFX chưa hoàn tất đổi Division (mã ${code || 'UNKNOWN'}).`;\n  }\n  return `${methodLabel} trả về mã ${code || 'UNKNOWN'} nhưng không kèm lỗi gốc.`;\n})();\nconst errorDetail = String(\n  redactAutomationText(\n    source.error_detail\n      || source.message\n      || fallbackErrorDetail,\n  ),\n);\n// Báo lỗi một chạm của người dùng mang đủ context của lần chạy hỏng (Run ID,\n// mã lỗi, log), nên được trình bày như lỗi automation chứ không như góp ý.\nconst isOneClickReport = eventType === 'user_feedback'\n  && source.source === 'one_click';\nconst hasRunContext = eventType === 'automation_error' || isOneClickReport;\nconst safeMessage = hasRunContext\n  ? errorDetail\n  : String(source.message || '');\nconst logTail = (Array.isArray(source.log_tail) ? source.log_tail : [])\n  .map((line) => redactAutomationText(line))\n  .filter(Boolean);\nconst repeatCount = Number(source.repeat_count || 0);\nconst suggestion = String(\n  source.suggestion\n    || mappedError.suggestion\n    || 'Mở Log kỹ thuật và dùng Run ID để đối chiếu bước bị lỗi.',\n);\nconst failedStage = String(source.failed_stage || '');\nconst failedStep = Number(source.failed_step || 0);\nconst progressTotal = Number(source.progress_total || 0);\nconst stepText = failedStep\n  ? ` (bước ${failedStep}${progressTotal ? `/${progressTotal}` : ''})`\n  : '';\nconst stageText = failedStage ? `${failedStage}${stepText}` : '';\nconst chromeAlive = diagnostics.chrome_alive;\nconst browserName = String(diagnostics.browser_name || '');\nconst lastLoginAt = String(diagnostics.last_login_at || '');\nconst osName = diagnostics.os || source.os || '';\nconst osRelease = diagnostics.os_release || source.os_release || '';\nconst pythonVersion = diagnostics.python || source.python || '';\nconst machine = [\n  [osName, osRelease].filter(Boolean).join(' '),\n  pythonVersion ? `Python ${pythonVersion}` : '',\n].filter(Boolean).join(' · ');\nconst recentJobs = Array.isArray(diagnostics.recent_jobs)\n  ? diagnostics.recent_jobs\n  : [];\n// Các lần chạy ngay trước lần hỏng: thấy được lỗi dây chuyền (mất phiên rồi\n// mọi flow sau cùng hỏng) mà không phải hỏi người dùng đã làm gì trước đó.\nconst recentText = recentJobs\n  .filter((job) => job && typeof job === 'object' && job.run_id !== source.run_id)\n  .slice(0, 4)\n  .map((job) => `${job.method || '?'} ${job.ok ? '✓' : `✗ ${job.code || ''}`.trim()}`)\n  .join(' · ');\nconst division = [\n  account.division_label || diagnostics.division_label,\n  account.division_name || diagnostics.division_name,\n].filter(Boolean).join(' · ')\n  || diagnostics.current_division\n  || '';\n\nconst notificationLines = [\n  `📣 WFX SMART · ${eventLabel}`,\n  '',\n  `🕒 Thời gian: ${source.timestamp || new Date().toISOString()}`,\n  account.user_id ? `👤 Tài khoản: ${account.user_id}` : '',\n  account.company_id ? `🏢 Company: ${account.company_id}` : '',\n  division ? `🏭 Division: ${division}` : '',\n  source.app_version ? `📦 Phiên bản: ${source.app_version}` : '',\n];\n\nif (hasRunContext) {\n  notificationLines.push(\n    `⚙️ Tác vụ: ${methodLabel}`,\n    moduleName ? `📂 Module: ${moduleName}` : '',\n    filterKind ? `🔍 Trường tìm: ${filterKind}` : '',\n    `❌ Lỗi: ${errorTitle}`,\n    `📝 Chi tiết: ${errorDetail}`,\n    `💡 Xử lý: ${suggestion}`,\n    code ? `🔧 Mã kỹ thuật: ${code}` : '',\n    source.run_id ? `🔎 Run ID: ${source.run_id}` : '',\n    stageText ? `🧭 Bước hỏng: ${stageText}` : '',\n    source.elapsed_ms !== undefined && source.elapsed_ms !== ''\n      ? `⏱️ Thời gian chạy: ${source.elapsed_ms} ms${source.started_at ? ` (bắt đầu ${source.started_at})` : ''}`\n      : '',\n    repeatCount > 1\n      ? `🔁 Lặp lại: ${repeatCount} lần (Run ID cuối: ${source.last_run_id || '?'})`\n      : '',\n    chromeAlive !== undefined\n      ? `🌐 Trình duyệt: ${chromeAlive ? 'đang chạy' : 'không chạy'}${browserName ? ` (${browserName})` : ''}`\n      : '',\n    diagnostics.session_active !== undefined\n      ? `🔑 Phiên WFX: ${diagnostics.session_active ? 'còn' : 'mất'}${lastLoginAt ? ` (đăng nhập lúc ${lastLoginAt})` : ''}`\n      : '',\n    machine ? `💻 Máy: ${machine}` : '',\n    source.has_screenshot ? '🖼️ Có ảnh lỗi trên máy người dùng' : '',\n    recentText ? `🗂️ Tác vụ trước đó: ${recentText}` : '',\n  );\n} else {\n  notificationLines.push(\n    `📝 Nội dung: ${source.message || 'Không có mô tả'}`,\n  );\n}\n\n// Telegram giới hạn 4.096 ký tự. Lỗi gốc nằm ở các dòng log CUỐI, nên phần\n// đầu tin giữ nguyên còn log được thêm từ dòng mới nhất ngược lên tới khi hết\n// chỗ; cắt cả tin từ đầu như trước làm mất đúng các dòng quan trọng nhất.\n// Đủ log_tail vẫn nằm trong trường log_tail của output.\nconst NOTIFICATION_LIMIT = 4000;\nconst headText = notificationLines.filter(Boolean).join('\\n');\nconst notificationText = (() => {\n  if (!hasRunContext || !logTail.length) {\n    return headText.slice(0, NOTIFICATION_LIMIT);\n  }\n  const header = '\\n📜 Log cuối:';\n  let budget = NOTIFICATION_LIMIT - headText.length - header.length;\n  if (budget <= 1) return headText.slice(0, NOTIFICATION_LIMIT);\n  const kept = [];\n  for (let index = logTail.length - 1; index >= 0; index -= 1) {\n    const line = logTail[index];\n    if (line.length + 1 > budget) {\n      // Dòng mới nhất dài hơn chỗ còn lại: giữ phần cuối của nó.\n      if (!kept.length) kept.unshift(`…${line.slice(line.length - (budget - 2))}`);\n      break;\n    }\n    kept.unshift(line);\n    budget -= line.length + 1;\n  }\n  return `${headText}${header}\\n${kept.join('\\n')}`;\n})();\n\nreturn [{\n  json: {\n    received_at: source.timestamp || new Date().toISOString(),\n    event_type: eventType,\n    event_label: eventLabel,\n    kind: source.kind || '',\n    message: safeMessage,\n    app_version: source.app_version || '',\n    method,\n    method_label: methodLabel,\n    code,\n    error_title: hasRunContext ? errorTitle : '',\n    error_detail: hasRunContext ? errorDetail : '',\n    suggestion: hasRunContext ? suggestion : '',\n    report_source: String(source.source || ''),\n    repeat_count: repeatCount || 1,\n    last_run_id: source.last_run_id || '',\n    log_tail: logTail,\n    module: moduleName,\n    filter_kind: filterKind,\n    run_id: source.run_id || '',\n    elapsed_ms: source.elapsed_ms ?? '',\n    user_id: account.user_id || '',\n    company_id: account.company_id || '',\n    division,\n    started_at: source.started_at || '',\n    failed_stage: failedStage,\n    failed_step: failedStep || '',\n    progress_total: progressTotal || '',\n    has_screenshot: Boolean(source.has_screenshot),\n    os: osName,\n    os_release: osRelease,\n    python: pythonVersion,\n    chrome_alive: chromeAlive ?? '',\n    browser_name: browserName,\n    session_active: diagnostics.session_active ?? '',\n    last_login_at: lastLoginAt,\n    recent_jobs: recentJobs,\n    notification_text: notificationText,\n  },\n}];\n"
+        "jsCode": "// Dán toàn bộ file này vào Code node \"Chuẩn hóa thông tin WFX\" của n8n.\n// Telegram node dùng: {{ $json.telegram_html }} với Parse Mode = HTML (mặc\n// định của node Telegram 1.2). Đã escape sẵn & < > nên không cần .replace()\n// kiểu MarkdownV2. Google Sheet: tab Runs nhận $json.sheet_run, tab Logs nhận\n// từng phần tử của $json.log_rows.\n\nconst source = ($json.body && typeof $json.body === 'object')\n  ? $json.body\n  : $json;\nconst diagnostics = (\n  source.diagnostics && typeof source.diagnostics === 'object'\n)\n  ? source.diagnostics\n  : {};\nconst account = (source.account && typeof source.account === 'object')\n  ? source.account\n  : {};\n\nconst methodLabels = {\n  login: 'Đăng nhập WFX',\n  check_session: 'Kiểm tra phiên WFX',\n  open_chrome: 'Mở trình duyệt automation',\n  open_module: 'Mở module',\n  prepare_catalog: 'Chuẩn bị Catalog',\n  browse_catalog: 'Mở Catalog List',\n  catalog_action: 'Tìm trong Catalog',\n  find_code: 'Tìm Style Code',\n  find_buyer_reference: 'Tìm Buyer Reference',\n  open_catalog_destination: 'Mở Costing/BOM',\n  download_catalog_file: 'Tải file Catalog',\n  open_sale_asn_new: 'Mở Sale ASN mới',\n  open_sample_new: 'Mở Sample Order mới',\n  search_oc: 'Tìm trong OC List',\n  search_sample: 'Tìm trong Sample List',\n  search_sale_asn: 'Tìm trong Sale ASN List',\n  prepare_sale_asn_documents: 'Tải Documents Sale ASN',\n  save_sale_asn_documents: 'Lưu Documents Sale ASN',\n  search_rmpo: 'Tìm trong RMPO List',\n  search_indent: 'Tìm trong Indent List',\n  open_module_new: 'Mở màn New của module',\n  open_supplier_category: 'Mở Supplier List',\n  find_supplier: 'Tìm Supplier',\n  find_supplier_in_category: 'Tìm Supplier theo Category',\n  find_buyer: 'Tìm Buyer',\n  toggle_company_foc: 'Đổi FOC trong Company Setup',\n  switch_division: 'Đổi Division',\n};\n\nconst methodContexts = {\n  search_oc: { module: 'OC List', filter: 'OC No. / Style' },\n  search_sample: {\n    module: 'Sample List',\n    filter: 'Sample Order No. / Style / Created By',\n  },\n  search_sale_asn: {\n    module: 'Sale ASN',\n    filter: 'Invoice No. / Style',\n  },\n  prepare_sale_asn_documents: {\n    module: 'Sale ASN',\n    filter: 'Invoice No. / Buyer Order Ref/OC No.',\n  },\n  save_sale_asn_documents: { module: 'Sale ASN', filter: '' },\n  search_rmpo: { module: 'RMPO List', filter: 'Supplier / RMPO No.' },\n  search_indent: {\n    module: 'Indent List / User Indent',\n    filter: 'Supplier / Article / Indent No. / Style',\n  },\n  find_supplier: { module: 'Supplier List', filter: 'Company Name' },\n  find_supplier_in_category: {\n    module: 'Supplier List',\n    filter: 'Company Name',\n  },\n  find_buyer: { module: 'Buyer List', filter: 'Company Name' },\n  toggle_company_foc: { module: 'Company Setup', filter: '' },\n};\n\n// Mapping này giúp webhook của các bản app cũ vẫn có thông báo dễ hiểu.\nconst errorCodes = {\n  DIVISION_CHANGE_NOT_CONFIRMED: {\n    title: 'WFX chưa xác nhận đổi Division',\n    suggestion: 'Kiểm tra menu Division trên WFX rồi thử lại.',\n  },\n  DIVISION_CHANGE_FAILED: {\n    title: 'Không thể đổi Division',\n    suggestion: 'Kiểm tra phiên WFX và menu Division rồi thử lại.',\n  },\n  MODULE_NOT_FOUND: {\n    title: 'Không tìm thấy menu module',\n    suggestion: 'Kiểm tra quyền tài khoản và menu WFX rồi thử lại.',\n  },\n  MODULE_FAILED: {\n    title: 'Không thể thao tác module WFX',\n    suggestion: 'Mở Log kỹ thuật để xem bước và lỗi gốc cuối cùng.',\n  },\n  MODULE_SEARCH_NOT_READY: {\n    title: 'Ô tìm kiếm của module chưa sẵn sàng',\n    suggestion: 'Bấm List, chờ danh sách tải xong rồi thử tìm lại.',\n  },\n  MODULE_SEARCH_NOT_CONFIRMED: {\n    title: 'WFX chưa xác nhận kết quả tìm kiếm',\n    suggestion: 'Kiểm tra màn List và thử lại sau khi grid tải xong.',\n  },\n  MODULE_SEARCH_FAILED: {\n    title: 'Không thể thao tác ô tìm kiếm',\n    suggestion: 'Mở Log kỹ thuật để xem lỗi gốc rồi thử lại.',\n  },\n  FLOATING_FILTER_NOT_READY: {\n    title: 'Floating Filter chưa sẵn sàng',\n    suggestion: 'Chờ danh sách tải xong, bật Floating Filter rồi thử lại.',\n  },\n  SALE_ASN_REPORT_NOT_READY: {\n    title: 'Report Sale ASN chưa sẵn sàng',\n    suggestion: 'Chờ Documents/Report Viewer load xong rồi thử lại.',\n  },\n  SALE_ASN_REPORT_DOWNLOAD_FAILED: {\n    title: 'Không tải được report Sale ASN',\n    suggestion: 'Kiểm tra hai report và quyền export Excel.',\n  },\n  SALE_ASN_REPORT_MERGE_FAILED: {\n    title: 'Không ghép được hai report Sale ASN',\n    suggestion: 'Mở Log kỹ thuật và dùng Run ID để kiểm tra.',\n  },\n  SALE_ASN_DOCUMENTS_SAVE_FAILED: {\n    title: 'Không lưu được file Documents Sale ASN',\n    suggestion: 'Chọn thư mục có quyền ghi và thử lại.',\n  },\n  SUPPLIER_SEARCH_PARTIAL: {\n    title: 'Chưa kiểm tra được toàn bộ Category Supplier',\n    suggestion: 'Thử lại hoặc mở từng Category bị lỗi để kiểm tra riêng.',\n  },\n  PANEL_ERROR: {\n    title: 'Ứng dụng gặp lỗi khi chạy tác vụ',\n    suggestion: 'Bấm Báo lỗi để gửi Run ID và log cho nhóm hỗ trợ.',\n  },\n};\n\nconst eventType = String(source.event_type || 'unknown');\nconst eventLabel = eventType === 'user_feedback'\n  ? (source.kind === 'bug' ? 'Báo lỗi từ người dùng' : 'Góp ý tính năng')\n  : eventType === 'automation_error'\n    ? 'Lỗi automation'\n    : eventType === 'run_log'\n      ? 'Log lượt chạy'\n      : 'Sự kiện khác';\nconst method = String(source.method || '');\nconst methodLabel = String(\n  source.method_label || methodLabels[method] || method || 'Tác vụ WFX',\n);\nconst code = String(source.code || '');\nconst mappedError = errorCodes[code] || {};\nconst methodContext = methodContexts[method] || {};\nconst moduleName = String(source.module || methodContext.module || '');\nconst filterKind = String(source.filter_kind || methodContext.filter || '');\n// Giống redact_telemetry_text của app: chỉ giữ tên trang WFX (.aspx…), bỏ\n// host, thư mục, query và fragment.\nconst redactUrl = (url) => {\n  const address = url.split(/[?#]/)[0];\n  const segments = address.split('://').pop().split('/').slice(1);\n  const name = (segments.length ? segments[segments.length - 1] : '')\n    .replace(/[.,;:)\\]}]+$/, '');\n  return /^[\\w-]{1,80}\\.(aspx|ashx|asmx|axd|html?|svc)$/i.test(name)\n    ? `[URL đã ẩn: ${name}]`\n    : '[URL đã ẩn]';\n};\nconst redactAutomationText = (value) => String(value || '')\n  .replace(/(?:https?|wss?):\\/\\/[^\\s<>'\"]+/gi, redactUrl)\n  .replace(\n    /\\b(password|passwd|pwd|cookie|session[_\\s-]?id|login[_\\s-]?id|query|article[_\\s-]?code|buyer[_\\s-]?reference|style[_\\s-]?code)\\b\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|[^\\s,;]+)/gi,\n    '$1=[đã ẩn]',\n  )\n  .replace(\n    /\\bcode\\s+(chính\\s+xác|cần\\s+tìm)\\s*:\\s*[^\\s,;]+/gi,\n    'Code [đã ẩn]',\n  );\nconst errorTitle = String(\n  source.error_title\n    || mappedError.title\n    || `${methodLabel} chưa hoàn tất`,\n);\nconst fallbackErrorDetail = (() => {\n  if (['MODULE_SEARCH_NOT_READY', 'MODULE_LIST_NOT_OPEN'].includes(code)) {\n    const target = filterKind ? `ô ${filterKind}` : 'ô tìm kiếm';\n    const location = moduleName ? ` trong ${moduleName}` : '';\n    return `Không tìm thấy ${target}${location}; màn List có thể chưa mở hoặc chưa tải xong.`;\n  }\n  if (code === 'MODULE_SEARCH_NOT_CONFIRMED') {\n    const target = filterKind ? ` theo ${filterKind}` : '';\n    const location = moduleName ? ` trong ${moduleName}` : '';\n    return `WFX chưa xác nhận kết quả tìm kiếm${target}${location}.`;\n  }\n  if (['open_module', 'open_module_new'].includes(method)) {\n    const target = moduleName || 'module được chọn';\n    return `Không thể mở ${target}; menu hoặc frame WFX chưa sẵn sàng (mã ${code || 'UNKNOWN'}).`;\n  }\n  if (method === 'switch_division') {\n    return `WFX chưa hoàn tất đổi Division (mã ${code || 'UNKNOWN'}).`;\n  }\n  return `${methodLabel} trả về mã ${code || 'UNKNOWN'} nhưng không kèm lỗi gốc.`;\n})();\nconst errorDetail = String(\n  redactAutomationText(\n    source.error_detail\n      || source.message\n      || fallbackErrorDetail,\n  ),\n);\n// Báo lỗi một chạm của người dùng mang đủ context của lần chạy hỏng (Run ID,\n// mã lỗi, log), nên được trình bày như lỗi automation chứ không như góp ý.\nconst isOneClickReport = eventType === 'user_feedback'\n  && source.source === 'one_click';\nconst hasRunContext = eventType === 'automation_error' || isOneClickReport;\nconst safeMessage = hasRunContext\n  ? errorDetail\n  : String(source.message || '');\nconst logTail = (Array.isArray(source.log_tail) ? source.log_tail : [])\n  .map((line) => redactAutomationText(line))\n  .filter(Boolean);\nconst repeatCount = Number(source.repeat_count || 0);\nconst suggestion = String(\n  source.suggestion\n    || mappedError.suggestion\n    || 'Bấm Báo lỗi để gửi Run ID và log cho nhóm hỗ trợ.',\n);\nconst failedStage = String(source.failed_stage || '');\nconst failedStep = Number(source.failed_step || 0);\nconst progressTotal = Number(source.progress_total || 0);\nconst stepText = failedStep\n  ? ` (bước ${failedStep}${progressTotal ? `/${progressTotal}` : ''})`\n  : '';\nconst stageText = failedStage ? `${failedStage}${stepText}` : '';\nconst chromeAlive = diagnostics.chrome_alive;\nconst browserName = String(diagnostics.browser_name || '');\nconst lastLoginAt = String(diagnostics.last_login_at || '');\nconst osName = diagnostics.os || source.os || '';\nconst osRelease = diagnostics.os_release || source.os_release || '';\nconst pythonVersion = diagnostics.python || source.python || '';\nconst machine = [\n  [osName, osRelease].filter(Boolean).join(' '),\n  pythonVersion ? `Python ${pythonVersion}` : '',\n].filter(Boolean).join(' · ');\nconst recentJobs = Array.isArray(diagnostics.recent_jobs)\n  ? diagnostics.recent_jobs\n  : [];\n// Các lần chạy ngay trước lần hỏng: thấy được lỗi dây chuyền (mất phiên rồi\n// mọi flow sau cùng hỏng) mà không phải hỏi người dùng đã làm gì trước đó.\nconst recentText = recentJobs\n  .filter((job) => job && typeof job === 'object' && job.run_id !== source.run_id)\n  .slice(0, 4)\n  .map((job) => `${job.method || '?'} ${job.ok ? '✓' : `✗ ${job.code || ''}`.trim()}`)\n  .join(' · ');\nconst division = [\n  account.division_label || diagnostics.division_label,\n  account.division_name || diagnostics.division_name,\n].filter(Boolean).join(' · ')\n  || diagnostics.current_division\n  || '';\n\nconst notificationLines = [\n  `📣 WFX SMART · ${eventLabel}`,\n  '',\n  `🕒 Thời gian: ${source.timestamp || new Date().toISOString()}`,\n  account.user_id ? `👤 Tài khoản: ${account.user_id}` : '',\n  account.company_id ? `🏢 Company: ${account.company_id}` : '',\n  division ? `🏭 Division: ${division}` : '',\n  source.app_version ? `📦 Phiên bản: ${source.app_version}` : '',\n];\n\nif (hasRunContext) {\n  notificationLines.push(\n    `⚙️ Tác vụ: ${methodLabel}`,\n    moduleName ? `📂 Module: ${moduleName}` : '',\n    filterKind ? `🔍 Trường tìm: ${filterKind}` : '',\n    `❌ Lỗi: ${errorTitle}`,\n    `📝 Chi tiết: ${errorDetail}`,\n    `💡 Xử lý: ${suggestion}`,\n    code ? `🔧 Mã kỹ thuật: ${code}` : '',\n    source.run_id ? `🔎 Run ID: ${source.run_id}` : '',\n    stageText ? `🧭 Bước hỏng: ${stageText}` : '',\n    source.elapsed_ms !== undefined && source.elapsed_ms !== ''\n      ? `⏱️ Thời gian chạy: ${source.elapsed_ms} ms${source.started_at ? ` (bắt đầu ${source.started_at})` : ''}`\n      : '',\n    repeatCount > 1\n      ? `🔁 Lặp lại: ${repeatCount} lần (Run ID cuối: ${source.last_run_id || '?'})`\n      : '',\n    chromeAlive !== undefined\n      ? `🌐 Trình duyệt: ${chromeAlive ? 'đang chạy' : 'không chạy'}${browserName ? ` (${browserName})` : ''}`\n      : '',\n    diagnostics.session_active !== undefined\n      ? `🔑 Phiên WFX: ${diagnostics.session_active ? 'còn' : 'mất'}${lastLoginAt ? ` (đăng nhập lúc ${lastLoginAt})` : ''}`\n      : '',\n    machine ? `💻 Máy: ${machine}` : '',\n    source.has_screenshot ? '🖼️ Có ảnh lỗi trên máy người dùng' : '',\n    recentText ? `🗂️ Tác vụ trước đó: ${recentText}` : '',\n  );\n} else {\n  notificationLines.push(\n    `📝 Nội dung: ${source.message || 'Không có mô tả'}`,\n  );\n}\n\n// Telegram giới hạn 4.096 ký tự. Lỗi gốc nằm ở các dòng log CUỐI, nên phần\n// đầu tin giữ nguyên còn log được thêm từ dòng mới nhất ngược lên tới khi hết\n// chỗ; cắt cả tin từ đầu như trước làm mất đúng các dòng quan trọng nhất.\n// Đủ log_tail vẫn nằm trong trường log_tail của output.\nconst NOTIFICATION_LIMIT = 4000;\nconst headLines = notificationLines.filter(Boolean);\nconst headText = headLines.join('\\n');\nconst LOG_HEADER = '📜 Log cuối:';\nconst keptLog = (() => {\n  if (!hasRunContext || !logTail.length) return [];\n  let budget = NOTIFICATION_LIMIT - headText.length - LOG_HEADER.length - 2;\n  if (budget <= 1) return [];\n  const kept = [];\n  for (let index = logTail.length - 1; index >= 0; index -= 1) {\n    const line = logTail[index];\n    if (line.length + 1 > budget) {\n      // Dòng mới nhất dài hơn chỗ còn lại: giữ phần cuối của nó.\n      if (!kept.length) kept.unshift(`…${line.slice(line.length - (budget - 2))}`);\n      break;\n    }\n    kept.unshift(line);\n    budget -= line.length + 1;\n  }\n  return kept;\n})();\nconst notificationText = keptLog.length\n  ? `${headText}\\n${LOG_HEADER}\\n${keptLog.join('\\n')}`\n  : headText.slice(0, NOTIFICATION_LIMIT);\n\n// Telegram 1.2 mặc định parse_mode = HTML: log có \"<ws preparing>\",\n// \"<bước>\"… làm Telegram từ chối cả tin (\"can't parse entities\"). Escape đủ\n// & < > rồi mới thêm thẻ của mình. Giới hạn 4.096 ký tự tính SAU khi parse\n// entity, nên ngân sách tính trên văn bản thô ở trên vẫn đúng.\nconst escapeHtml = (value) => String(value)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;');\nconst telegramHtml = (() => {\n  const [title, ...rest] = keptLog.length\n    ? headLines\n    : headText.slice(0, NOTIFICATION_LIMIT).split('\\n');\n  const head = [`<b>${escapeHtml(title || '')}</b>`, ...rest.map(escapeHtml)]\n    .join('\\n');\n  if (!keptLog.length) return head;\n  return `${head}\\n${escapeHtml(LOG_HEADER)}\\n<pre>${escapeHtml(keptLog.join('\\n'))}</pre>`;\n})();\n// Telegram chỉ dành cho lỗi và phản hồi của người dùng; log lượt chạy bình\n// thường (run_log) chỉ vào Google Sheet.\nconst notifyTelegram = eventType === 'automation_error'\n  || eventType === 'user_feedback';\n\nconst runOk = eventType === 'run_log'\n  ? Boolean(source.ok)\n  : eventType === 'automation_error'\n    ? false\n    : '';\nconst receivedAt = source.timestamp || new Date().toISOString();\n// Một dòng cho tab Runs. Khóa = tiêu đề cột (Google Sheets tự map, cột mới\n// được thêm vào cuối).\nconst sheetRun = {\n  received_at: receivedAt,\n  event_type: eventType,\n  run_id: source.run_id || '',\n  ok: runOk,\n  code,\n  method,\n  method_label: methodLabel,\n  module: moduleName,\n  filter_kind: filterKind,\n  user_id: account.user_id || '',\n  company_id: account.company_id || '',\n  division,\n  app_version: source.app_version || '',\n  started_at: source.started_at || '',\n  elapsed_ms: source.elapsed_ms ?? '',\n  failed_stage: stageText,\n  error_title: hasRunContext ? errorTitle : '',\n  error_detail: hasRunContext ? errorDetail : '',\n  suggestion: hasRunContext ? suggestion : '',\n  message: hasRunContext\n    ? ''\n    : redactAutomationText(source.message || '').slice(0, 2000),\n  report_source: String(source.source || ''),\n  repeat_count: repeatCount || 1,\n  last_run_id: source.last_run_id || '',\n  has_screenshot: Boolean(source.has_screenshot),\n  chrome_alive: chromeAlive ?? '',\n  session_active: diagnostics.session_active ?? '',\n  os: [osName, osRelease].filter(Boolean).join(' '),\n  log_lines: logTail.length,\n};\n\n// Dòng log của app: \"[HH:MM:SS.mmm] +1.25s [TAG] nội dung\" (bản cũ không có\n// mili giây/+giây). Tách ra cột để lọc theo Run ID, tag, thời gian.\nconst LOG_LINE = /^\\[(\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?)\\]\\s*(?:\\+(\\d+(?:\\.\\d+)?)s\\s+)?(?:\\[([^\\]]{1,40})\\]\\s*)?([\\s\\S]*)$/;\nconst runDate = String(source.started_at || receivedAt).slice(0, 10);\nconst logRows = logTail.map((line, index) => {\n  const match = LOG_LINE.exec(line);\n  return {\n    run_id: source.run_id || '',\n    line_no: index + 1,\n    time: match ? `${runDate} ${match[1]}` : '',\n    elapsed_s: match && match[2] !== undefined ? Number(match[2]) : '',\n    tag: match && match[3] ? match[3] : '',\n    text: match ? match[4] : line,\n    method,\n    code,\n    user_id: account.user_id || '',\n    app_version: source.app_version || '',\n  };\n});\n\nreturn [{\n  json: {\n    received_at: receivedAt,\n    event_type: eventType,\n    event_label: eventLabel,\n    kind: source.kind || '',\n    message: safeMessage,\n    app_version: source.app_version || '',\n    method,\n    method_label: methodLabel,\n    code,\n    error_title: hasRunContext ? errorTitle : '',\n    error_detail: hasRunContext ? errorDetail : '',\n    suggestion: hasRunContext ? suggestion : '',\n    report_source: String(source.source || ''),\n    repeat_count: repeatCount || 1,\n    last_run_id: source.last_run_id || '',\n    log_tail: logTail,\n    module: moduleName,\n    filter_kind: filterKind,\n    run_id: source.run_id || '',\n    elapsed_ms: source.elapsed_ms ?? '',\n    user_id: account.user_id || '',\n    company_id: account.company_id || '',\n    division,\n    started_at: source.started_at || '',\n    failed_stage: failedStage,\n    failed_step: failedStep || '',\n    progress_total: progressTotal || '',\n    has_screenshot: Boolean(source.has_screenshot),\n    os: osName,\n    os_release: osRelease,\n    python: pythonVersion,\n    chrome_alive: chromeAlive ?? '',\n    browser_name: browserName,\n    session_active: diagnostics.session_active ?? '',\n    last_login_at: lastLoginAt,\n    recent_jobs: recentJobs,\n    notification_text: notificationText,\n    telegram_html: telegramHtml,\n    notify_telegram: notifyTelegram,\n    sheet_run: sheetRun,\n    log_rows: logRows,\n  },\n}];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -240,
+        -480,
         0
       ],
       "id": "9bb54f6b-90bb-4393-8dd0-11427f43091e",
@@ -33,19 +33,179 @@
     },
     {
       "parameters": {
+        "jsCode": "// Một dòng cho tab Runs (khóa = tiêu đề cột).\nreturn [{ json: $input.first().json.sheet_run }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        0
+      ],
+      "id": "5d0c5a51-2f4e-4b7e-9a51-0c1f8f2b7a01",
+      "name": "Dòng tab Runs"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "https://docs.google.com/spreadsheets/d/NHAP_ID_GOOGLE_SHEET/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Runs"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn",
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5d0c5a51-2f4e-4b7e-9a51-0c1f8f2b7a02",
+      "name": "Ghi tab Runs",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets WFX"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Mỗi dòng log một item cho tab Logs. Không có log thì nhánh dừng ở đây;\n// workflow chạy thứ tự v1 (nhánh trên trước) nên vẫn tới nhánh phản hồi.\nreturn ($('Chuẩn hóa thông tin WFX').first().json.log_rows || []).map((row) => ({ json: row }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        -120
+      ],
+      "id": "5d0c5a51-2f4e-4b7e-9a51-0c1f8f2b7a03",
+      "name": "Tách dòng log"
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "authentication": "oAuth2",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "https://docs.google.com/spreadsheets/d/NHAP_ID_GOOGLE_SHEET/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Logs"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": []
+        },
+        "options": {
+          "handlingExtraData": "insertInNewColumn",
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        -120
+      ],
+      "id": "5d0c5a51-2f4e-4b7e-9a51-0c1f8f2b7a04",
+      "name": "Ghi tab Logs",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets WFX"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, received: true, run_id: $('Chuẩn hóa thông tin WFX').first().json.run_id } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        100
+      ],
+      "id": "8e02b8a2-55fb-422f-b222-61fb6f40fd58",
+      "name": "Xác nhận đã nhận"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5d0c5a51-2f4e-4b7e-9a51-0c1f8f2b7a06",
+              "leftValue": "={{ $('Chuẩn hóa thông tin WFX').first().json.notify_telegram }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        100
+      ],
+      "id": "5d0c5a51-2f4e-4b7e-9a51-0c1f8f2b7a05",
+      "name": "Cần báo Telegram?"
+    },
+    {
+      "parameters": {
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "NHẬP_CHAT_ID_TELEGRAM",
-        "text": "={{ $json.notification_text }}",
+        "text": "={{ $('Chuẩn hóa thông tin WFX').first().json.telegram_html }}",
         "additionalFields": {
-          "appendAttribution": false
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
         }
       },
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        0,
-        0
+        960,
+        100
       ],
       "id": "8712c1b8-9321-4891-8194-b4b97ebf7642",
       "name": "Gửi thông báo Telegram",
@@ -54,24 +214,8 @@
           "id": "TELEGRAM_CREDENTIAL_ID",
           "name": "Telegram Bot WFX"
         }
-      }
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ { ok: true, received: true, telegram_sent: true } }}",
-        "options": {
-          "responseCode": 200
-        }
       },
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.4,
-      "position": [
-        240,
-        0
-      ],
-      "id": "8e02b8a2-55fb-422f-b222-61fb6f40fd58",
-      "name": "Xác nhận đã nhận"
+      "onError": "continueRegularOutput"
     }
   ],
   "pinData": {},
@@ -91,22 +235,72 @@
       "main": [
         [
           {
-            "node": "Gửi thông báo Telegram",
+            "node": "Dòng tab Runs",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Gửi thông báo Telegram": {
+    "Dòng tab Runs": {
       "main": [
         [
+          {
+            "node": "Ghi tab Runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi tab Runs": {
+      "main": [
+        [
+          {
+            "node": "Tách dòng log",
+            "type": "main",
+            "index": 0
+          },
           {
             "node": "Xác nhận đã nhận",
             "type": "main",
             "index": 0
           }
         ]
+      ]
+    },
+    "Tách dòng log": {
+      "main": [
+        [
+          {
+            "node": "Ghi tab Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Xác nhận đã nhận": {
+      "main": [
+        [
+          {
+            "node": "Cần báo Telegram?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cần báo Telegram?": {
+      "main": [
+        [
+          {
+            "node": "Gửi thông báo Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },

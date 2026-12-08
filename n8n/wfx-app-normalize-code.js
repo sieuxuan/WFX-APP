@@ -1,5 +1,8 @@
 // Dán toàn bộ file này vào Code node "Chuẩn hóa thông tin WFX" của n8n.
-// Telegram node chỉ cần dùng: {{$json.notification_text}}
+// Telegram node dùng: {{ $json.telegram_html }} với Parse Mode = HTML (mặc
+// định của node Telegram 1.2). Đã escape sẵn & < > nên không cần .replace()
+// kiểu MarkdownV2. Google Sheet: tab Runs nhận $json.sheet_run, tab Logs nhận
+// từng phần tử của $json.log_rows.
 
 const source = ($json.body && typeof $json.body === 'object')
   ? $json.body
@@ -128,7 +131,7 @@ const errorCodes = {
   },
   PANEL_ERROR: {
     title: 'Ứng dụng gặp lỗi khi chạy tác vụ',
-    suggestion: 'Mở Log kỹ thuật và dùng Run ID để đối chiếu.',
+    suggestion: 'Bấm Báo lỗi để gửi Run ID và log cho nhóm hỗ trợ.',
   },
 };
 
@@ -137,7 +140,9 @@ const eventLabel = eventType === 'user_feedback'
   ? (source.kind === 'bug' ? 'Báo lỗi từ người dùng' : 'Góp ý tính năng')
   : eventType === 'automation_error'
     ? 'Lỗi automation'
-    : 'Sự kiện khác';
+    : eventType === 'run_log'
+      ? 'Log lượt chạy'
+      : 'Sự kiện khác';
 const method = String(source.method || '');
 const methodLabel = String(
   source.method_label || methodLabels[method] || method || 'Tác vụ WFX',
@@ -159,7 +164,7 @@ const redactUrl = (url) => {
     : '[URL đã ẩn]';
 };
 const redactAutomationText = (value) => String(value || '')
-  .replace(/https?:\/\/[^\s<>'"]+/gi, redactUrl)
+  .replace(/(?:https?|wss?):\/\/[^\s<>'"]+/gi, redactUrl)
   .replace(
     /\b(password|passwd|pwd|cookie|session[_\s-]?id|login[_\s-]?id|query|article[_\s-]?code|buyer[_\s-]?reference|style[_\s-]?code)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi,
     '$1=[đã ẩn]',
@@ -215,7 +220,7 @@ const repeatCount = Number(source.repeat_count || 0);
 const suggestion = String(
   source.suggestion
     || mappedError.suggestion
-    || 'Mở Log kỹ thuật và dùng Run ID để đối chiếu bước bị lỗi.',
+    || 'Bấm Báo lỗi để gửi Run ID và log cho nhóm hỗ trợ.',
 );
 const failedStage = String(source.failed_stage || '');
 const failedStep = Number(source.failed_step || 0);
@@ -299,14 +304,13 @@ if (hasRunContext) {
 // chỗ; cắt cả tin từ đầu như trước làm mất đúng các dòng quan trọng nhất.
 // Đủ log_tail vẫn nằm trong trường log_tail của output.
 const NOTIFICATION_LIMIT = 4000;
-const headText = notificationLines.filter(Boolean).join('\n');
-const notificationText = (() => {
-  if (!hasRunContext || !logTail.length) {
-    return headText.slice(0, NOTIFICATION_LIMIT);
-  }
-  const header = '\n📜 Log cuối:';
-  let budget = NOTIFICATION_LIMIT - headText.length - header.length;
-  if (budget <= 1) return headText.slice(0, NOTIFICATION_LIMIT);
+const headLines = notificationLines.filter(Boolean);
+const headText = headLines.join('\n');
+const LOG_HEADER = '📜 Log cuối:';
+const keptLog = (() => {
+  if (!hasRunContext || !logTail.length) return [];
+  let budget = NOTIFICATION_LIMIT - headText.length - LOG_HEADER.length - 2;
+  if (budget <= 1) return [];
   const kept = [];
   for (let index = logTail.length - 1; index >= 0; index -= 1) {
     const line = logTail[index];
@@ -318,12 +322,98 @@ const notificationText = (() => {
     kept.unshift(line);
     budget -= line.length + 1;
   }
-  return `${headText}${header}\n${kept.join('\n')}`;
+  return kept;
 })();
+const notificationText = keptLog.length
+  ? `${headText}\n${LOG_HEADER}\n${keptLog.join('\n')}`
+  : headText.slice(0, NOTIFICATION_LIMIT);
+
+// Telegram 1.2 mặc định parse_mode = HTML: log có "<ws preparing>",
+// "<bước>"… làm Telegram từ chối cả tin ("can't parse entities"). Escape đủ
+// & < > rồi mới thêm thẻ của mình. Giới hạn 4.096 ký tự tính SAU khi parse
+// entity, nên ngân sách tính trên văn bản thô ở trên vẫn đúng.
+const escapeHtml = (value) => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;');
+const telegramHtml = (() => {
+  const [title, ...rest] = keptLog.length
+    ? headLines
+    : headText.slice(0, NOTIFICATION_LIMIT).split('\n');
+  const head = [`<b>${escapeHtml(title || '')}</b>`, ...rest.map(escapeHtml)]
+    .join('\n');
+  if (!keptLog.length) return head;
+  return `${head}\n${escapeHtml(LOG_HEADER)}\n<pre>${escapeHtml(keptLog.join('\n'))}</pre>`;
+})();
+// Telegram chỉ dành cho lỗi và phản hồi của người dùng; log lượt chạy bình
+// thường (run_log) chỉ vào Google Sheet.
+const notifyTelegram = eventType === 'automation_error'
+  || eventType === 'user_feedback';
+
+const runOk = eventType === 'run_log'
+  ? Boolean(source.ok)
+  : eventType === 'automation_error'
+    ? false
+    : '';
+const receivedAt = source.timestamp || new Date().toISOString();
+// Một dòng cho tab Runs. Khóa = tiêu đề cột (Google Sheets tự map, cột mới
+// được thêm vào cuối).
+const sheetRun = {
+  received_at: receivedAt,
+  event_type: eventType,
+  run_id: source.run_id || '',
+  ok: runOk,
+  code,
+  method,
+  method_label: methodLabel,
+  module: moduleName,
+  filter_kind: filterKind,
+  user_id: account.user_id || '',
+  company_id: account.company_id || '',
+  division,
+  app_version: source.app_version || '',
+  started_at: source.started_at || '',
+  elapsed_ms: source.elapsed_ms ?? '',
+  failed_stage: stageText,
+  error_title: hasRunContext ? errorTitle : '',
+  error_detail: hasRunContext ? errorDetail : '',
+  suggestion: hasRunContext ? suggestion : '',
+  message: hasRunContext
+    ? ''
+    : redactAutomationText(source.message || '').slice(0, 2000),
+  report_source: String(source.source || ''),
+  repeat_count: repeatCount || 1,
+  last_run_id: source.last_run_id || '',
+  has_screenshot: Boolean(source.has_screenshot),
+  chrome_alive: chromeAlive ?? '',
+  session_active: diagnostics.session_active ?? '',
+  os: [osName, osRelease].filter(Boolean).join(' '),
+  log_lines: logTail.length,
+};
+
+// Dòng log của app: "[HH:MM:SS.mmm] +1.25s [TAG] nội dung" (bản cũ không có
+// mili giây/+giây). Tách ra cột để lọc theo Run ID, tag, thời gian.
+const LOG_LINE = /^\[(\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?)\]\s*(?:\+(\d+(?:\.\d+)?)s\s+)?(?:\[([^\]]{1,40})\]\s*)?([\s\S]*)$/;
+const runDate = String(source.started_at || receivedAt).slice(0, 10);
+const logRows = logTail.map((line, index) => {
+  const match = LOG_LINE.exec(line);
+  return {
+    run_id: source.run_id || '',
+    line_no: index + 1,
+    time: match ? `${runDate} ${match[1]}` : '',
+    elapsed_s: match && match[2] !== undefined ? Number(match[2]) : '',
+    tag: match && match[3] ? match[3] : '',
+    text: match ? match[4] : line,
+    method,
+    code,
+    user_id: account.user_id || '',
+    app_version: source.app_version || '',
+  };
+});
 
 return [{
   json: {
-    received_at: source.timestamp || new Date().toISOString(),
+    received_at: receivedAt,
     event_type: eventType,
     event_label: eventLabel,
     kind: source.kind || '',
@@ -360,5 +450,9 @@ return [{
     last_login_at: lastLoginAt,
     recent_jobs: recentJobs,
     notification_text: notificationText,
+    telegram_html: telegramHtml,
+    notify_telegram: notifyTelegram,
+    sheet_run: sheetRun,
+    log_rows: logRows,
   },
 }];

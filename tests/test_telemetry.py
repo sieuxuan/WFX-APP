@@ -232,7 +232,17 @@ def test_n8n_workflow_uses_current_normalizer_without_raw_payload():
     ):
         assert hook in code
     assert "raw_payload" not in code
-    assert telegram["parameters"]["text"] == "={{ $json.notification_text }}"
+    # Telegram 1.2 mặc định parse_mode HTML: chỉ dùng bản đã escape sẵn.
+    assert telegram["parameters"]["text"] == (
+        "={{ $('Chuẩn hóa thông tin WFX').first().json.telegram_html }}"
+    )
+    assert telegram["parameters"]["additionalFields"]["parse_mode"] == "HTML"
+    sheets = {
+        node["parameters"]["sheetName"]["value"]
+        for node in workflow["nodes"]
+        if node["type"] == "n8n-nodes-base.googleSheets"
+    }
+    assert sheets == {"Runs", "Logs"}
 
     standalone = (root / "n8n" / "wfx-app-normalize-code.js").read_text(
         encoding="utf-8"

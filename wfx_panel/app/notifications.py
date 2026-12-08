@@ -89,7 +89,7 @@ class NotificationController:
                 "ok": False,
                 "code": "TOAST_DISPLAY_FAILED",
                 "message": (
-                    "Toast chưa hiển thị được. Đã ghi chẩn đoán vào Log kỹ thuật."
+                    "Toast chưa hiển thị được. Chẩn đoán đã được ghi vào log gửi nhóm hỗ trợ."
                 ),
             }
         return {

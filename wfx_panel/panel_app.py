@@ -205,11 +205,13 @@ class PanelApp:
 
     # -- window bridge -----------------------------------------------------
     def _push_log(self, line: str) -> None:
-        if self.window is None:
-            return
-        from wfx_panel.log_bridge import js_string
+        """Ghi một dòng log của vỏ desktop (startup, vòng lặp nền, hotkey).
+
+        Người dùng không còn thẻ Log kỹ thuật: dòng đi vào log của PanelAPI
+        (bộ nhớ + file logs/wfx-panel.log), không đẩy sang WebView nữa.
+        """
         try:
-            self.window.evaluate_js(f"window.wfxPushLog({js_string(line)})")
+            self.api._log(line)
         except Exception:
             pass
 
@@ -734,7 +736,6 @@ class PanelApp:
         self.api.save_sale_asn_continue_template = (  # type: ignore[attr-defined]
             self.save_sale_asn_continue_template
         )
-        self.api.set_log_sink(self._push_log)
         self.api.set_result_sink(self._on_result)
         self.api.set_progress_sink(self._on_progress)
         self.api.set_hotkey_applier(self._apply_hotkey)
@@ -816,7 +817,7 @@ class PanelApp:
         self.bubble_window.events.restored += self._on_bubble_restored
 
         def background():
-            # Chạy song song lúc trang đang tải; window.wfxSetStatus/wfxPushLog
+            # Chạy song song lúc trang đang tải; window.wfxSetStatus
             # có thể chưa tồn tại nên không gọi evaluate_js ở đây — chỉ ghi lỗi
             # vào state, _startup() sẽ báo lại khi trang chắc chắn đã sẵn sàng.
             try:

@@ -641,7 +641,6 @@ body.compact-mode .compact-launcher .compact-mark {
     .log-overlay.log-open .settings-sheet { transform: translateY(0); }
     .log-heading-actions { display: flex; align-items: center; gap: 8px; }
     .catalog-log-copy { height: 30px; padding: 0 10px; color: var(--accent-strong); font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid var(--accent-border); border-radius: 8px; background: var(--accent-soft); }
-    .catalog-log { max-height: 60vh; margin: 4px 0 0; padding: 11px 12px; overflow: auto; color: var(--text-2); font: 12px/1.75 system-ui, -apple-system, "Segoe UI", sans-serif; white-space: pre-wrap; word-break: break-word; cursor: text; -webkit-user-select: text; user-select: text; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); scrollbar-width: thin; }
 
     .search-box { height: 36px; display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-3); transition: border-color .2s, background .2s; }
     .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -2109,31 +2108,6 @@ body.compact-mode .compact-launcher .compact-mark {
     .company-foc-state strong { color: var(--accent-strong); font-size: 12px; }
     /* Activity history -------------------------------------------------- */
     .activity-sheet { min-height: 65%; }
-    .activity-tabs {
-      display: flex;
-      gap: 4px;
-      margin-bottom: 8px;
-      padding: 3px;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      background: var(--surface-3);
-    }
-    .activity-tabs button {
-      flex: 1;
-      height: 29px;
-      color: var(--text-3);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      border: 0;
-      border-radius: 7px;
-      background: transparent;
-    }
-    .activity-tabs button[aria-selected="true"] {
-      color: var(--accent-strong);
-      background: var(--surface);
-      box-shadow: var(--shadow-sm);
-    }
     [data-activity-view][hidden] { display: none !important; }
     .job-history { max-height: 55vh; overflow: auto; scrollbar-width: thin; }
     .job-card {
@@ -2181,7 +2155,6 @@ body.compact-mode .compact-launcher .compact-mark {
     }
     .clear-history-button.is-danger { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
     .job-empty { padding: 28px 10px; color: var(--text-3); font-size: 12px; text-align: center; }
-    .log-toolbar { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 6px; }
 
     /* 1.0.4 visual refresh --------------------------------------------- */
     .panel {
@@ -2847,8 +2820,7 @@ body.compact-mode .compact-launcher .compact-mark {
       filter: brightness(1.07);
       transform: translateY(-1px);
     }
-    .settings-tab:hover:not(:disabled):not([aria-selected="true"]),
-    .activity-tabs button:hover:not(:disabled):not([aria-selected="true"]) {
+    .settings-tab:hover:not(:disabled):not([aria-selected="true"]) {
       color: var(--text-2);
       background: var(--surface-3);
     }

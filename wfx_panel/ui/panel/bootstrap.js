@@ -811,9 +811,6 @@ function bind() {
     else if (media.addListener) media.addListener(onSystemThemeChange);
   }
 
-  $$(".activity-tabs button").forEach((button) =>
-    button.addEventListener("click", () => selectActivityTab(button.dataset.activityTab)));
-  bindTablistKeys($(".activity-tabs"), (tab) => selectActivityTab(tab.dataset.activityTab));
   bindTablistKeys($(".settings-tabs"), (tab) => selectSettingsTab(tab.dataset.settingsTab));
   $(".history-refresh-button").addEventListener("click", refreshJobs);
   $$(".job-history").forEach((history) =>
@@ -868,13 +865,9 @@ function bind() {
     const result = await callQuiet("clear_job_history");
     if (result) {
       renderJobs([]);
-      $(".catalog-log").textContent = LOG_PLACEHOLDER;
       setStatus("success", result.message || "");
     }
   });
-  $(".log-toolbar .catalog-log-copy").addEventListener(
-    "click", () => copyText($(".catalog-log").textContent)
-  );
 }
 
 window.wfxBootstrap = (state) => {
@@ -960,7 +953,6 @@ window.wfxBootstrap = (state) => {
     state.division_name
   );
   renderJobs(state.jobs || []);
-  (state.logs || []).forEach(pushLog);
   if (!hasCredentials) {
     showCredentialPrompt(
       "MISSING_CREDENTIALS",

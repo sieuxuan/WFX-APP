@@ -807,9 +807,9 @@
         {
           "id": "su-co-lich-su",
           "title": "Lịch sử hoạt động và log",
-          "summary": "Xem lại tác vụ gần đây và sao chép log kỹ thuật.",
+          "summary": "Xem lại tác vụ gần đây; nhật ký kỹ thuật tự gửi cho nhóm hỗ trợ.",
           "file": "07-su-co/lich-su-va-log.md",
-          "keywords": ["lịch sử", "tác vụ", "log kỹ thuật", "sao chép"],
+          "keywords": ["lịch sử", "tác vụ", "log", "báo lỗi"],
           "covers": {}
         },
         {

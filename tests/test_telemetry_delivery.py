@@ -413,12 +413,13 @@ def test_user_feedback_is_never_coalesced(tmp_path):
 
 
 def test_report_log_lines_hide_urls_and_keep_only_the_tail():
-    lines = [f"[10:00:{i:02d}] bước {i}" for i in range(60)]
-    lines.append("[10:01:00] mở https://wfx.example.com/a.aspx?SessionID=1")
+    extra = 20
+    lines = [f"bước {i}" for i in range(telemetry.MAX_REPORT_LOG_LINES + extra)]
+    lines.append("mở https://wfx.example.com/a.aspx?SessionID=1")
 
     redacted = telemetry.redact_log_lines(lines)
 
     assert len(redacted) == telemetry.MAX_REPORT_LOG_LINES
     assert "https://" not in redacted[-1]
     assert "SessionID" not in redacted[-1]
-    assert redacted[0] == "[10:00:21] bước 21"
+    assert redacted[0] == f"bước {extra + 1}"
