@@ -19,6 +19,7 @@ USER_INDENT_XPATH = (
     'and contains(@href,"mnuIndentControlUserList")]'
 )
 GDN_DISPATCH_XPATH = '//*[@id="0040_0020_0100"]/a'
+GDN_CANCEL_XPATH = '//a[contains(@href,"MenuName=mnuGDNSearch&")]'
 GRN_RECEIPT_XPATH = '//*[@id="0050_0020_0380"]/a'
 
 DIVISIONS = {
@@ -55,6 +56,7 @@ MODULE_GROUPS = [
             {"name": "GMPO", "id": "gmpo", "icon": "GM"},
             {"name": "Sample Order", "id": "0004_0056_4070", "icon": "SL"},
             {"name": "Sale ASN", "id": "0004_0070_0020", "icon": "AS"},
+            {"name": "GDN", "id": "gdn", "icon": "GD", "xpath": GDN_CANCEL_XPATH},
             {
                 "name": "(GDN) Dispatch",
                 "id": "gdn_dispatch",

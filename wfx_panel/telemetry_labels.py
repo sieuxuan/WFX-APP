@@ -11,6 +11,8 @@ moi ma reportable con thieu mapping.
 from __future__ import annotations
 
 METHOD_LABELS = {
+    "prepare_gdn_cancel": "Tải Site GDN",
+    "run_gdn_cancel": "Cancel GDN và GDI",
     "export_gmpo": "Xuất Excel GMPO",
     "import_gmpo": "Nhập Order Qty GMPO",
     "prepare_payment_request": "In ĐNTT",
@@ -307,6 +309,7 @@ ERROR_CODE_INFO = {
     'SAMPLE_FILES_UNSUPPORTED': ('Bản này chưa hỗ trợ kiểm tra file Sample', 'Cập nhật WFX Smart lên bản mới nhất rồi thử lại.'),
     'SAMPLE_FILE_SEARCH_FAILED': ('Không thể đọc kết quả Sample để kiểm tra file', 'Mở lại Sample List, chờ bảng tải xong rồi thử lại.'),
     'SAMPLE_FILE_OPEN_FAILED': ('Không thể mở Style từ kết quả Sample', 'Tìm lại Sample và kiểm tra Style Code trên WFX.'),
+    'CDP_CONNECT_TIMEOUT': ('Không thể kết nối trình duyệt làm việc', 'Kiểm tra cửa sổ trình duyệt rồi bấm Kiểm tra lại.'),
     'SESSION_CHECK_FAILED': ('Không thể kiểm tra phiên WFX', 'Kiểm tra trình duyệt làm việc và đăng nhập lại.'),
     'SUPPLIER_MASTER_NOT_READY': ('Supplier Master chưa sẵn sàng', 'Chờ Supplier List và Category tải xong rồi thử lại.'),
     'SUPPLIER_OPEN_FAILED': ('Không thể mở Supplier List', 'Kiểm tra quyền Supplier và menu WFX.'),
@@ -318,6 +321,9 @@ ERROR_CODE_INFO = {
     'GRN_CONTINUE_FAILED': ('Chưa mở được GRN sau Sourcing ASN', 'Kiểm tra Sourcing ASN đã Confirm rồi bấm Tiếp tục làm GRN lại.'),
     'GRN_FINALIZE_FAILED': ('Chưa mở được New GRN', 'Kiểm tra Site và dòng PO trên GRN Pending rồi thử lại.'),
     'GRN_SEARCH_FAILED': ('Chưa tìm được GRN', 'Kiểm tra điều kiện Invoice hoặc RMPO rồi thử lại.'),
+    'GDN_CANCEL_INPUT_INVALID': ('Khoảng GDN chưa hợp lệ', 'Chọn Site và nhập đủ From, To cùng tiền tố; From không lớn hơn To.'),
+    'GDN_CANCEL_FAILED': ('Cancel GDN/GDI đã dừng', 'Kiểm tra chứng từ đang làm và thông báo WFX. Tải lại Site trước khi tiếp tục.'),
+    'GDN_CANCEL_UNCONFIRMED': ('Chưa xác nhận kết quả hủy GDN/GDI', 'Kiểm tra GDN màu đỏ và Status Cancelled của GDI trên WFX trước khi chạy lại.'),
     'GDN_DISPATCH_FAILED': ('Không thể hoàn tất (GDN) Dispatch', 'Kiểm tra report và EDI Production Order rồi thử lại; nếu vẫn lỗi, bấm Báo lỗi.'),
     'GDN_DISPATCH_UNSUPPORTED': ('Phiên bản chưa hỗ trợ (GDN) Dispatch', 'Cập nhật WFX Smart lên bản mới nhất rồi thử lại.'),
     'GDN_GRN_WAIT_CONFIRMATION_REQUIRED': ('Chưa xác nhận thời gian chờ sau GRN', 'Chờ đủ 15 phút, đánh dấu xác nhận rồi Submit lại.'),
@@ -350,6 +356,8 @@ ERROR_CODE_INFO = {
 }
 
 _METHOD_MODULES = {
+    "prepare_gdn_cancel": "GDN",
+    "run_gdn_cancel": "GDN",
     "search_oc": "OC List",
     "open_oc_revision_report": "OC List",
     "upload_oc": "OC List",

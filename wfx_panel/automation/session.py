@@ -33,6 +33,7 @@ from wfx_panel.automation.browser import (
     _connect_to_chrome,
     _start_persistent_chrome,
 )
+from wfx_panel.automation.runtime import CDPConnectTimeout
 
 ACCOUNT_SWITCH_WAIT_SECONDS = 12
 DIVISION_CONFIRM_TIMEOUT_SECONDS = 8
@@ -435,6 +436,8 @@ def check_session(log: Callable[[str], None] = print) -> dict[str, Any]:
                 **_division_state_for_page(page),
             )
         return _result(False, "NOT_LOGGED_IN", "Chưa có phiên WFX đăng nhập.")
+    except CDPConnectTimeout as exc:
+        return _result(False, "CDP_CONNECT_TIMEOUT", str(exc), failed_stage="connect_browser")
     except Exception as exc:
         return _result(False, "SESSION_CHECK_FAILED", f"{type(exc).__name__}: {exc}")
     finally:
@@ -647,6 +650,8 @@ def run(
             session_user_id=user_id,
             **_division_state_for_page(page),
         )
+    except CDPConnectTimeout as exc:
+        return _result(False, "CDP_CONNECT_TIMEOUT", str(exc), failed_stage="connect_browser")
     except PlaywrightTimeoutError as exc:
         if page is not None and _wait_for_auth_surface(page, 10) == "session":
             _write_log(

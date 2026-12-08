@@ -88,6 +88,15 @@ class SaleASNModule(ModuleController):
         return super().open(login_module, log)
 
 
+class GDNModule(ModuleController):
+    module_id = "gdn"
+    kind = "gdn"
+    description = "Hủy GDN và GDI tương ứng theo Site và khoảng số chứng từ."
+
+    def open(self, login_module: Any, log: Callable[[str], None]) -> dict:
+        return login_module.prepare_gdn_cancel(log)
+
+
 class GDNDispatchModule(ModuleController):
     module_id = "gdn_dispatch"
     kind = "gdn_dispatch"
@@ -182,6 +191,7 @@ CONTROLLER_TYPES = (
     GMPOModule,
     SampleListModule,
     SaleASNModule,
+    GDNModule,
     GDNDispatchModule,
     GRNReceiptModule,
     RMPOListModule,

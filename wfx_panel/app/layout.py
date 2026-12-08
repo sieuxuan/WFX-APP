@@ -114,6 +114,8 @@ NOTIFICATION_ACTION_LABELS = {
     "confirm_oc_pending": "Confirm nhanh OC",
     "reject_all_oc_pending": "Reject All OC",
     "run_gdn_dispatch": "(GDN) Dispatch",
+    "prepare_gdn_cancel": "Tải Site GDN",
+    "run_gdn_cancel": "Cancel GDN và GDI",
     "open_gdn_status": "Kiểm tra GDN",
     "test_notification": "Thông báo thử",
     "search_sample": "Tìm Sample",

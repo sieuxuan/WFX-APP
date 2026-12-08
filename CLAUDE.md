@@ -121,6 +121,10 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   từng bước ghi dữ liệu và không lặp vô hạn. Các probe chỉ đọc session/Division/
   quyền và ảnh chẩn đoán phải dùng `bring_to_front=False`, không được kéo user
   khỏi tab Costing.
+- Khi kết nối CDP timeout, runtime thử kết nối lại đúng một lần với trình
+  duyệt đang mở. Hết cả hai lượt thì kiểm tra phiên và đăng nhập trả
+  `CDP_CONNECT_TIMEOUT`, giữ trạng thái đã xác nhận để heartbeat vẫn chạy
+  ở chu kỳ tiếp theo và bỏ qua chụp ảnh cần kết nối lại.
 - Nếu một flow do user kích hoạt phát hiện `CHROME_CLOSED`, app phải tự mở lại
   trình duyệt làm việc, đăng nhập bằng credential đã lưu và retry toàn bộ flow
   đúng một lần. Heartbeat nền không tự mở lại Chrome khi user chủ động đóng.
@@ -1076,6 +1080,22 @@ Các workflow riêng hiện có:
   Khi copy sheet giữa hai workbook, phải tạo merged range trước rồi mới phục hồi style từng ô để không mất border/
   khung report do WFX xuất; style của row/column dimension phải được ánh xạ lại
   theo thuộc tính, không được mang nguyên style index từ workbook nguồn sang.
+- `GDN`: module riêng cho Cancel GDN/GDI. Tải Site từ Search
+  `mnuGDNSearch` (`wfx_StockGDISearch.aspx?Type=GDNList`), bỏ `chk_6`
+  (GDI Date) và `chk_8` (GDN Date). Bắt buộc Site và đủ From/To cùng tiền tố,
+  From ≤ To. Điền `txtFromGDNNum`, tick `chk_7`, rồi điền `txtToGDNNum`: WFX
+  bỏ tick nếu cả hai ô trống và onclick checkbox xóa ô To. Nhận cả route Search
+  trực tiếp `wfx_StockGDISearch.aspx?Type=GDNList`. Chọn All của `chkStatus`, đọc lại cả hai đầu
+  khoảng rồi mới Search. Quét tất cả trang trước khi hủy; chỉ nhận GDN đúng
+  khoảng và GDI trong cùng hàng/nhóm rowspan. Mỗi dòng mở GDNView → Cancel GDN
+  → tự OK → `frameStockGDNView`/`txtRemarks=x` → OK; sau đó GDIView → Cancel GDI
+  → tự OK → `frameStockGDIView`/`txtRemarks=x` → OK. GDI có thể tự đóng cửa sổ.
+  Xác nhận GDN có `clsDeleted`, GDI có Status Cancel/Cancelled; làm mới List
+  qua form action với `FromGDNView=1` và giữ Page hiện tại (reload thường giữ
+  dữ liệu cũ). Bỏ qua chứng từ đã hủy; GDI dùng chung chỉ hủy sau GDN cuối.
+  Chỉ handler gắn riêng cho popup đích được tự xác nhận dialog; không đổi
+  listener chung của trình duyệt. Stop chờ đoạn ghi/xác nhận xong rồi dừng,
+  báo riêng số GDN/GDI đã xác nhận. Không tự retry khi chưa rõ kết quả ghi.
 - `(GDN) Dispatch`: UI phải cảnh báo và bắt user xác nhận GRN nhập kho thành
   phẩm đã hoàn tất ít nhất 15 phút trước khi Submit. Flow nhận một Invoice GRN,
   mở report `BuyerDispatchOrder_Invoice`, điền `Doc No.`, chờ report load thật,
@@ -1188,6 +1208,13 @@ Các workflow riêng hiện có:
 
 ### Webhook và quyền riêng tư
 
+- MỖI lượt chạy qua `_run()` gửi ĐÚNG MỘT event kèm log: lỗi reportable là
+  `automation_error`, mọi lượt còn lại (thành công, lỗi nghiệp vụ, Stop) là
+  `run_log` (`_report_run_log`: method/label/module, `ok`, code, message đã
+  redaction, Run ID, thời gian, `failed_stage` khi hỏng, `request_keys` chỉ
+  TÊN key, tài khoản, máy, `log_tail`). Chỉ lượt THÀNH CÔNG của
+  `SILENT_SUCCESS_RUN_LOG_METHODS` (`maintain_session`) không gửi. Outbox giữ
+  tối đa 300 event và khi đầy bỏ `run_log` cũ nhất trước lỗi/báo lỗi.
 - Lỗi automation gửi `method_label`, `error_title`, `error_detail`,
   `suggestion`, mã kỹ thuật, Run ID và context tài khoản gồm User ID, Company,
   Division. Câu lỗi cho người dùng cố ý bỏ selector/lỗi Playwright gốc, nên lỗi

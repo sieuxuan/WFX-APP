@@ -188,6 +188,16 @@ function bind() {
   bindListboxKeys($(".catalog-article-suggestions"));
   $(".gdn-invoice-query")?.addEventListener("input", syncGdnDispatchAction);
   $(".gdn-grn-confirm-input")?.addEventListener("change", syncGdnDispatchAction);
+  [".gdn-cancel-site", ".gdn-cancel-from", ".gdn-cancel-to"].forEach((selector) => {
+    $(selector)?.addEventListener("input", syncGdnCancelAction);
+    $(selector)?.addEventListener("change", syncGdnCancelAction);
+    $(selector)?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing && syncGdnCancelAction()) {
+        event.preventDefault();
+        runModuleActionFromKeyboard("gdn-cancel-run");
+      }
+    });
+  });
   bindInputValidationGroups();
   $$('[data-sale-asn-view]').forEach((button) =>
     button.addEventListener("click", () => showSaleAsnView(button.dataset.saleAsnView)));

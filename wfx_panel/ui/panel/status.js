@@ -133,4 +133,3 @@ function setReferenceSyncStatus(state) {
   }
 }
 window.wfxSetReferenceSyncStatus = setReferenceSyncStatus;
-

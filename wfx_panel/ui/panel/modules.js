@@ -137,6 +137,7 @@ function setBusy(value, message = "Đang xử lý trên WFX…") {
     });
     syncCatalogStepButtons();
     syncGdnDispatchAction();
+    syncGdnCancelAction();
     syncAllInputValidation();
     syncExpenseImportActions();
     syncPaymentRequestParameters();

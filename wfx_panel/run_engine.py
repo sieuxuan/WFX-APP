@@ -216,7 +216,7 @@ class AutomationRunEngine:
 
     def _wants_failure_screenshot(self, method_name: str, code: str) -> bool:
         panel = self._panel
-        if method_name not in SCREENSHOT_METHODS:
+        if method_name not in SCREENSHOT_METHODS or code == "CDP_CONNECT_TIMEOUT":
             return False
         if code in NON_REPORTABLE_FAILURES and code not in DIAGNOSTIC_FAILURES:
             return False

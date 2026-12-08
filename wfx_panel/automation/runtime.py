@@ -20,10 +20,12 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from playwright.sync_api import Browser, Playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright as _sync_playwright
 
 T = TypeVar("T")
 CDP_CONNECT_TIMEOUT_MS = 10_000
+CDP_CONNECT_RETRY_TIMEOUT_MS = 20_000
 NATIVE_DOWNLOAD_TIMEOUT_SECONDS = 180
 def _windows_downloads_dir() -> Path | None:
     """Resolve Windows Known Folder Downloads, kể cả khi đã redirect/OneDrive."""
@@ -204,6 +206,10 @@ def save_native_download(
     if not same_file:
         shutil.copy2(source, destination)
     return destination
+
+
+class CDPConnectTimeout(PlaywrightTimeoutError):
+    """Chrome chưa hoàn tất kết nối CDP sau khi đã thử lại."""
 
 
 class AutomationCancelled(BaseException):
@@ -469,31 +475,44 @@ class AutomationRuntime:
         # `Mở file`, `Hiện trong thư mục` im lặng và cảnh báo download của Chrome
         # bị bỏ qua. no_defaults=True đã giữ Playwright không đụng download, và
         # override của một phiên CDP tự hết khi phiên đó detach.
-        if threading.get_ident() != self._thread_id:
+        in_worker = threading.get_ident() == self._thread_id
+        if in_worker:
+            self.checkpoint()
+            if self._browser is not None:
+                try:
+                    if self._browser.is_connected():
+                        self._track_downloads(self._browser)
+                        return self._browser
+                except Exception:
+                    pass
+                self._browser = None
+        try:
             browser = playwright.chromium.connect_over_cdp(
                 cdp_url,
                 timeout=CDP_CONNECT_TIMEOUT_MS,
                 no_defaults=True,
             )
-            self._preserve_native_dialogs(browser)
-            return browser
-        self.checkpoint()
-        if self._browser is not None:
+        except PlaywrightTimeoutError:
+            # Playwright đóng WebSocket lỗi khi timeout. Kết nối lại vào Chrome
+            # đang mở, với thêm thời gian để các tab cũ khởi tạo xong.
+            if in_worker:
+                self.checkpoint()
             try:
-                if self._browser.is_connected():
-                    self._track_downloads(self._browser)
-                    return self._browser
-            except Exception:
-                pass
-        browser = playwright.chromium.connect_over_cdp(
-            cdp_url,
-            timeout=CDP_CONNECT_TIMEOUT_MS,
-            no_defaults=True,
-        )
+                browser = playwright.chromium.connect_over_cdp(
+                    cdp_url,
+                    timeout=CDP_CONNECT_RETRY_TIMEOUT_MS,
+                    no_defaults=True,
+                )
+            except PlaywrightTimeoutError as error:
+                raise CDPConnectTimeout(
+                    "Trình duyệt làm việc phản hồi quá chậm dù đã thử kết nối lại. "
+                    "Hãy kiểm tra cửa sổ trình duyệt rồi bấm Kiểm tra lại."
+                ) from error
         self._preserve_native_dialogs(browser)
-        self._browser = browser
-        self._track_downloads(self._browser)
-        return self._browser
+        if in_worker:
+            self._browser = browser
+            self._track_downloads(browser)
+        return browser
 
     @staticmethod
     def _preserve_native_dialogs(browser: Browser) -> None:

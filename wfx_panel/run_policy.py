@@ -72,6 +72,8 @@ SESSION_OK = frozenset(
         "OC_REJECT_ALL_COMPLETED",
         "GDN_DISPATCH_COMPLETED",
         "GDN_STATUS_READY",
+        "GDN_CANCEL_READY",
+        "GDN_CANCEL_COMPLETED",
         "SUPPLIER_INVOICE_DELETE_SUBMITTED",
         "SUPPLIER_INVOICE_CANCEL_SUBMITTED",
     }
@@ -104,6 +106,7 @@ NON_REPORTABLE_FAILURES = frozenset(
         "GMPO_TAB_REQUIRED",
         "GMPO_FILE_INVALID",
         "GMPO_IMPORT_CONFLICT",
+        "GDN_CANCEL_INPUT_INVALID",
         "PAYMENT_REQUEST_SELECTION_REQUIRED",
         "PAYMENT_REQUEST_EXPIRED",
         "REPORT_PARAMETERS_INVALID",
@@ -306,6 +309,11 @@ DIAGNOSTIC_FAILURES = frozenset(
         "GDN_TRANSACTION_FAILED",
     }
 )
+
+# Mọi lượt chạy gửi event ``run_log`` kèm log lên webhook (Google Sheet), trừ
+# lượt THÀNH CÔNG của các method này: heartbeat chạy mỗi 4 phút cả ngày, gửi
+# nó chỉ làm Sheet ngập dòng vô nghĩa. Lượt hỏng của chúng vẫn được gửi.
+SILENT_SUCCESS_RUN_LOG_METHODS = frozenset({"maintain_session"})
 
 # Các flow này điều hướng tab WFX chính ra khỏi Catalog. Xóa dấu "Master đã
 # chuẩn bị" ngay khi flow thành công để lần Search Catalog kế tiếp tự mở đúng

@@ -71,7 +71,7 @@
           "summary": "Ứng dụng cần một cửa sổ trình duyệt để thao tác trên WFX.",
           "file": "01-bat-dau/mo-trinh-duyet.md",
           "keywords": ["chrome", "edge", "trình duyệt"],
-          "covers": {}
+          "covers": { "errors": ["CDP_CONNECT_TIMEOUT"] }
         }
       ]
     },
@@ -451,6 +451,19 @@
               "GMPO_TAB_REQUIRED", "GMPO_GRID_NOT_READY", "GMPO_FILE_INVALID",
               "GMPO_EXPORT_FAILED", "GMPO_IMPORT_CONFLICT", "GMPO_APPLY_FAILED"
             ]
+          }
+        },
+        {
+          "id": "don-hang-gdn-cancel",
+          "title": "GDN · Cancel GDN và GDI",
+          "summary": "Hủy GDN rồi GDI cùng dòng theo Site và khoảng GDN, có Stop.",
+          "file": "05-don-hang/gdn-cancel.md",
+          "keywords": ["gdn", "gdi", "cancel", "hủy", "site", "remarks"],
+          "covers": {
+            "modules": ["gdn"],
+            "actions": ["gdn-cancel-prepare", "gdn-cancel-run"],
+            "settings": [],
+            "errors": ["GDN_CANCEL_INPUT_INVALID", "GDN_CANCEL_FAILED", "GDN_CANCEL_UNCONFIRMED"]
           }
         },
         {

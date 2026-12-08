@@ -825,6 +825,12 @@ class PanelAPI:
     def run_gdn_dispatch(self, invoice: str, grn_wait_confirmed: bool=False) -> dict:
         return self._modules.run_gdn_dispatch(invoice, grn_wait_confirmed)
 
+    def prepare_gdn_cancel(self) -> dict:
+        return self._modules.prepare_gdn_cancel()
+
+    def run_gdn_cancel(self, site: str, first: str, last: str) -> dict:
+        return self._modules.run_gdn_cancel(site, first, last)
+
     def open_gdn_status(self) -> dict:
         return self._modules.open_gdn_status()
 

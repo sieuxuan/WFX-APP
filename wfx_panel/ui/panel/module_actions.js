@@ -8,6 +8,7 @@
 // nhận đúng payload của nó. Method lạ bị bỏ qua, không ném lỗi.
 const BACKEND_PROGRESS_HANDLERS = {
   run_gdn_dispatch: updateGdnProgress,
+  run_gdn_cancel: updateGdnCancelProgress,
   start_sale_asn_create: updateSaleAsnProgress,
   continue_sale_asn_create: updateSaleAsnProgress,
   skip_sale_asn_create_step: updateSaleAsnProgress,
@@ -53,6 +54,8 @@ const moduleActions = {
   ),
   "gdn-dispatch-submit": submitGdnDispatch,
   "gdn-status": () => runSelectedModuleAction("open_gdn_status"),
+  "gdn-cancel-prepare": () => runSelectedModuleAction("prepare_gdn_cancel"),
+  "gdn-cancel-run": submitGdnCancel,
   "sample-list": () => selectedModule && runSelectedModuleAction("open_module", selectedModule.id),
   "sample-new": () => runSelectedModuleAction("open_sample_new"),
   "sample-search": () => {
