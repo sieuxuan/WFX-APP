@@ -10,6 +10,7 @@ from wfx_panel import (
     constants,
     job_history,
     log_bridge,
+    log_file,
     module_registry,
     status,
     telemetry,
@@ -47,6 +48,10 @@ from wfx_panel.run_policy import (  # noqa: F401
 from wfx_panel.stores import reference_sync
 from wfx_panel.version import APP_VERSION, DISPLAY_VERSION
 
+# Số dòng log giữ cho mỗi Run ID. Webhook/Google Sheet nhận tối đa ngần này;
+# jobs.json vẫn chỉ giữ job_history.MAX_LOG_TAIL_LINES dòng cuối.
+RUN_LOG_LINES = 150
+
 
 class PanelAPI:
     def __init__(self, login_module=None, prefs_module=None, base_dir: Path | None = None):
@@ -74,6 +79,9 @@ class PanelAPI:
         # là WFX khóa tài khoản.
         self._rejected_credential: str | None = None
         self._current_run_id: str | None = None
+        # time.monotonic() lúc lượt hiện tại bắt đầu: mỗi dòng log của Run ID
+        # mang "+giây" để thấy thời gian dồn vào bước nào.
+        self._current_run_started: float | None = None
         self._admin_access: bool | None = None
         self._admin_module_ids: set[str] = set()
         self._current_division: str | None = None
@@ -153,9 +161,17 @@ class PanelAPI:
     def _log(self, message: str) -> None:
         run_id = self._current_run_id
         if run_id:
-            self._remember_run_log(run_id, log_bridge.format_log_line(message))
+            self._remember_run_log(
+                run_id,
+                log_bridge.format_run_log_line(message, self._current_run_started),
+            )
             message = f"[{run_id}] {message}"
         line = log_bridge.format_log_line(message)
+        log_file.append(
+            self._base_dir,
+            log_bridge.strip_log_timestamp(line),
+            app_version=APP_VERSION,
+        )
         self._logs.append(line)
         if len(self._logs) > 300:
             self._logs = self._logs[-300:]
@@ -171,7 +187,7 @@ class PanelAPI:
         lines = self._run_logs.setdefault(run_id, [])
         self._run_logs.move_to_end(run_id)
         lines.append(line)
-        del lines[:-job_history.MAX_LOG_TAIL_LINES]
+        del lines[:-RUN_LOG_LINES]
         while len(self._run_logs) > 30:
             self._run_logs.popitem(last=False)
 
@@ -279,7 +295,6 @@ class PanelAPI:
             "sale_asn_po_search_fields": preferences[
                 "sale_asn_po_search_fields"
             ],
-            "logs": list(self._logs),
             **self.get_status(),
         }
 

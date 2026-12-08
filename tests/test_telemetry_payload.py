@@ -322,3 +322,70 @@ process.stdout.write(JSON.stringify(out));
     assert output["failed_stage"] == "po"
     assert output["started_at"] == "2026-10-29T10:00:00"
     assert len(output["log_tail"]) == 41
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="cần Node để chạy node n8n")
+def test_n8n_builds_sheet_rows_and_escaped_telegram_html(tmp_path):
+    """Log có "<ws preparing>" từng làm Telegram (parse_mode HTML) từ chối tin."""
+    script = tmp_path / "run.js"
+    script.write_text(
+        """
+const fs = require('fs');
+const code = fs.readFileSync(process.argv[2], 'utf8');
+const payload = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+const out = new Function('$json', code)({ body: payload })[0].json;
+process.stdout.write(JSON.stringify(out));
+""",
+        encoding="utf-8",
+    )
+    payload = tmp_path / "payload.json"
+    payload.write_text(
+        json.dumps(
+            {
+                "event_type": "automation_error",
+                "method": "maintain_session",
+                "code": "SESSION_CHECK_FAILED",
+                "run_id": "run-9",
+                "started_at": "2026-12-05T09:00:03",
+                "account": {"user_id": "u1"},
+                "log_tail": [
+                    "[09:00:13.120] +10.10s [RUN] Lý do: TimeoutError & x",
+                    "[09:00:13.121] +10.10s [RUN]   · <ws connected> ws://127.0.0.1:9222/devtools/browser/abc",
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    completed = subprocess.run(
+        ["node", str(script), str(ROOT / "n8n" / "wfx-app-normalize-code.js"), str(payload)],
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+    output = json.loads(completed.stdout.decode("utf-8"))
+
+    html = output["telegram_html"]
+    assert "<ws connected>" not in html
+    assert "&lt;ws connected&gt;" in html
+    assert "&amp; x" in html
+    assert "devtools" not in html
+    assert html.startswith("<b>") and "<pre>" in html
+    assert output["notify_telegram"] is True
+    assert output["sheet_run"]["run_id"] == "run-9"
+    assert output["sheet_run"]["ok"] is False
+    assert output["sheet_run"]["log_lines"] == 2
+    first = output["log_rows"][0]
+    assert first == {
+        "run_id": "run-9",
+        "line_no": 1,
+        "time": "2026-12-05 09:00:13.120",
+        "elapsed_s": 10.1,
+        "tag": "RUN",
+        "text": "Lý do: TimeoutError & x",
+        "method": "maintain_session",
+        "code": "SESSION_CHECK_FAILED",
+        "user_id": "u1",
+        "app_version": "",
+    }
