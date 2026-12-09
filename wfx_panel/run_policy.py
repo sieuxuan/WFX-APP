@@ -87,6 +87,7 @@ SESSION_LOST = frozenset(
         "MISSING_CREDENTIALS",
         "LOGIN_FAILED",
         "LOGIN_TIMEOUT",
+        "NETWORK_UNAVAILABLE",
         "SESSION_CHECK_FAILED",
     }
 )
@@ -116,6 +117,7 @@ NON_REPORTABLE_FAILURES = frozenset(
         "EXPENSE_REVIEW_EXPIRED",
         "BROWSER_NOT_FOUND",
         "CHROME_CLOSED",
+        "NETWORK_UNAVAILABLE",
         "MISSING_CREDENTIALS",
         "NOT_LOGGED_IN",
         "NO_RESULTS",

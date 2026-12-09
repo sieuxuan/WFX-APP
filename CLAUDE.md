@@ -149,6 +149,9 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   lúc đăng nhập hoặc kiểm tra phiên (`Target page, context or browser has been
   closed`) phải trả `CHROME_CLOSED`, không phải `LOGIN_FAILED`/
   `SESSION_CHECK_FAILED`, để không khóa nhầm mật khẩu đúng.
+  Tương tự, lỗi mạng của Chromium (`net::ERR_*`, ví dụ
+  `ERR_INTERNET_DISCONNECTED`) khi đăng nhập trả `NETWORK_UNAVAILABLE`
+  (lỗi môi trường, không gửi telemetry), không bao giờ là `LOGIN_FAILED`.
 - Kết quả gửi sang UI phải kèm `method` của flow sinh ra nó. Kiểm tra nền
   (`maintain_session`) thất bại chỉ được đổi trạng thái phiên, dòng trạng thái và ghi
   đúng một dòng `jobs.json`; không được ép mở sheet Tài khoản đang bị khóa

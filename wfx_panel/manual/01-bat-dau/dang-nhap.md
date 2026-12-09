@@ -45,4 +45,5 @@ phải nhập lại mỗi ngày.
 | Báo chưa có trình duyệt | Bấm `Mở trình duyệt` trên dải thông báo màu ở đầu bảng điều khiển. |
 | Báo trình duyệt đang mở tài khoản WFX khác | Đăng xuất WFX trong trình duyệt làm việc rồi bấm lưu lại. |
 | Báo đã từ chối tài khoản đang lưu | Ứng dụng ngừng tự thử lại để WFX không khóa tài khoản. Nhập lại mật khẩu đúng rồi bấm lưu. |
+| Báo mất kết nối mạng khi đăng nhập | Máy không vào được WFX. Kiểm tra mạng rồi thử lại. Mật khẩu đã lưu vẫn giữ nguyên, không cần nhập lại. |
 | Báo mật khẩu đã lưu không mở được | Dữ liệu cũ được mã hóa theo tài khoản Windows khác. Nhập lại mật khẩu WFX một lần. |

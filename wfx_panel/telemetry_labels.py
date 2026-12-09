@@ -238,6 +238,7 @@ ERROR_CODE_INFO = {
     'OC_REJECT_ALL_PROCESS_TIMEOUT': ('PO chưa rời khỏi tab sau khi Reject', 'Kiểm tra PO đang dừng trên WFX trước khi tiếp tục.'),
     'OC_REJECT_ALL_REFUSED': ('WFX từ chối Reject PO', 'Đọc thông báo WFX trong thẻ kết quả, kiểm tra PO đó trên WFX rồi chạy lại.'),
     'OC_REJECT_ALL_UNCONFIRMED': ('Chưa đọc được kết quả Reject OC', 'Kiểm tra tab đang mở trên WFX trước khi chạy lại.'),
+    'NETWORK_UNAVAILABLE': ('Mất kết nối mạng khi đăng nhập WFX', 'Kiểm tra mạng rồi thử lại; mật khẩu đã lưu vẫn được giữ.'),
     'LOGIN_TIMEOUT': ('WFX phản hồi quá chậm khi đăng nhập', 'Kiểm tra mạng và thử đăng nhập lại.'),
     'MASTER_FAILED': ('Không thể mở Master', 'Mở lại Category rồi thử Master lần nữa.'),
     'MASTER_NOT_FOUND': ('Không tìm thấy mục Master', 'Kiểm tra quyền truy cập và cây menu của Category.'),
