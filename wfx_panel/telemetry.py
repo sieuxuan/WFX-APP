@@ -628,7 +628,19 @@ def _discord_payload(event: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _post(url: str, event: dict[str, Any], timeout: float = 5.0) -> None:
+# n8n chỉ trả 200 sau khi đã ghi xong cả tab Runs lẫn Logs của Google Sheet
+# (để outbox gửi lại khi Sheet lỗi), nên một lượt hợp lệ có thể mất vài giây.
+# Bản cũ chờ 5 giây: hết giờ trong khi n8n vẫn ghi xong, app tưởng gửi hỏng và
+# gửi lại đúng event đó ở lượt flush sau — Sheet nhận trùng 2–3 dòng cùng Run
+# ID. flush dừng ở event hỏng đầu tiên nên webhook chết chỉ tốn một lần chờ.
+WEBHOOK_TIMEOUT_S = 20.0
+
+
+def _post(
+    url: str,
+    event: dict[str, Any],
+    timeout: float = WEBHOOK_TIMEOUT_S,
+) -> None:
     payload = (
         _discord_payload(event)
         if "discord.com/api/webhooks/" in url

@@ -33,7 +33,9 @@ WFX.
 > Category) ứng dụng tự mở sẵn Category > Master, lượt Tìm đầu tiên nhanh hơn.
 > Công tắc mặc định tắt. Khi bật, ứng dụng không đưa trình duyệt lên trước,
 > không tự mở lại trình duyệt hay đăng nhập hộ, và bỏ qua nếu tab WFX đang mở
-> một màn còn dữ liệu bạn nhập dở để không làm mất việc đang làm.
+> một màn còn dữ liệu bạn nhập dở để không làm mất việc đang làm. Khi trình
+> duyệt làm việc đang thu nhỏ hoặc bị cửa sổ khác che kín, ứng dụng cũng bỏ qua
+> ngay để bạn không phải chờ; bấm Tìm sẽ tự đưa trình duyệt lên rồi mở Catalog.
 
 > [!meo]
 > Gõ từ hai ký tự để nhận tối đa 20 gợi ý từ Thư viện Article. Bấm phím mũi

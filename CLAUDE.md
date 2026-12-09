@@ -277,7 +277,10 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   sink. Automation (`auto_prepare_catalog_master`) trả
   `CATALOG_AUTO_PREPARE_SKIPPED` và KHÔNG điều hướng khi tab WFX chính không
   ở Catalog mà còn ô input/textarea có dữ liệu (trừ ô lọc AG Grid) hoặc không
-  đọc được frame. JS `call()` chờ lượt tự mở xong trước mọi bridge call; việc
+  đọc được frame. Tab WFX có `document.visibilityState === "hidden"` (Chrome
+  thu nhỏ/bị che kín) cũng bỏ qua ngay, kể cả khi đang ở Catalog: lượt này
+  không đưa Chrome lên mà grid chỉ được nhận khi tab hiển thị, nên chạy tiếp
+  là chắc chắn hết timeout (~40 giây) và chặn lượt Tìm kế tiếp. JS `call()` chờ lượt tự mở xong trước mọi bridge call; việc
   không phải Catalog thì gửi `cancel_current_action` trước để người dùng không
   nhận `ACTION_IN_PROGRESS`.
 - Khi bấm lại `Mở Catalog` cho cùng Category, automation được tái sử dụng
@@ -1239,6 +1242,8 @@ Các workflow riêng hiện có:
   TÊN key, tài khoản, máy, `log_tail`). Chỉ lượt THÀNH CÔNG của
   `SILENT_SUCCESS_RUN_LOG_METHODS` (`maintain_session`) không gửi. Outbox giữ
   tối đa 300 event và khi đầy bỏ `run_log` cũ nhất trước lỗi/báo lỗi.
+  Mỗi POST chờ `WEBHOOK_TIMEOUT_S` (20 giây): n8n chỉ trả 200 sau khi ghi
+  xong Sheet, chờ ngắn hơn làm app gửi lại event đã ghi và Sheet nhận trùng.
 - Lỗi automation gửi `method_label`, `error_title`, `error_detail`,
   `suggestion`, mã kỹ thuật, Run ID và context tài khoản gồm User ID, Company,
   Division. Câu lỗi cho người dùng cố ý bỏ selector/lỗi Playwright gốc, nên lỗi

@@ -53,6 +53,9 @@ _BUYER_OPTIONS_JS = r"""cell => {
 }"""
 
 
+_BUYER_DROPDOWN_REOPEN_S = 3.0
+
+
 def _buyer_cell(frame: Frame) -> Any:
     cell = frame.locator("#Cell_Buyer").first
     cell.wait_for(state="visible", timeout=8_000)
@@ -86,13 +89,15 @@ def _buyer_options(frame: Frame, timeout_s: float = 15) -> list[dict[str, str]]:
     deadline = time.monotonic() + timeout_s
     # Mở dropdown sớm để kích hoạt lazy-bind Buyer của WFX; chờ 1,5 giây như
     # trước làm mỗi lượt bắt đầu chậm thêm dù popup đã sẵn sàng nhận click.
-    open_after = time.monotonic() + min(0.5, timeout_s / 2)
-    dropdown_opened = False
+    # Một cú mở có thể rơi vào lúc WFX còn đang dựng control nên không kích
+    # hoạt bind: log thật có lượt chờ trọn 15 giây với danh sách rỗng, lượt
+    # chạy lại ngay sau đó chọn được Buyer trong 3 giây. Vì vậy mở lại theo nhịp.
+    next_open = time.monotonic() + min(0.5, timeout_s / 2)
     while time.monotonic() < deadline:
         options = _normalise_buyer_options(cell.evaluate(_BUYER_OPTIONS_JS) or [])
         if options:
             return options
-        if not dropdown_opened and time.monotonic() >= open_after:
+        if time.monotonic() >= next_open:
             try:
                 cell.locator(".select2-selection").first.click(timeout=2_000)
             except PlaywrightError:
@@ -100,13 +105,17 @@ def _buyer_options(frame: Frame, timeout_s: float = 15) -> list[dict[str, str]]:
                     cell.locator("select#ddlBuyer, select").first.click(timeout=2_000)
                 except PlaywrightError:
                     pass
-            dropdown_opened = True
+            next_open = time.monotonic() + _BUYER_DROPDOWN_REOPEN_S
         _wait(frame, 150)
     return []
 
 
 def _select_buyer(frame: Frame, buyer: str) -> None:
     options = _buyer_options(frame)
+    if not options:
+        # Danh sách rỗng là WFX chưa bind, không phải Buyer không tồn tại: báo
+        # "không có Buyer" khiến user đi sửa file/quét lại Buyer vô ích.
+        raise RuntimeError("SALE_ASN_BUYER_LIST_NOT_READY")
     exact = [item for item in options if _fold(item["label"]) == _fold(buyer)]
     if len(exact) != 1:
         raise RuntimeError("SALE_ASN_BUYER_NOT_FOUND")

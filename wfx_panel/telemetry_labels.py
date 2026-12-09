@@ -263,6 +263,7 @@ ERROR_CODE_INFO = {
     'SALE_ASN_BUYER_REQUIRED': ('Chưa chọn Buyer Sale ASN', 'Gõ và chọn đúng một Buyer trong danh sách trước khi chọn file.'),
     'SALE_ASN_BUYER_NOT_FOUND': ('Buyer không còn trong danh sách WFX', 'Quét lại Buyer rồi chọn đúng giá trị trước khi chạy.'),
     'SALE_ASN_BUYER_NOT_CONFIRMED': ('WFX chưa xác nhận Buyer Sale ASN', 'Kiểm tra danh sách Buyer trên form New rồi thử lại.'),
+    'SALE_ASN_BUYER_LIST_NOT_READY': ('WFX chưa tải xong danh sách Buyer Sale ASN', 'Bấm Thử lại bước này; Buyer trong file không cần sửa.'),
     'SALE_ASN_CREATE_FAILED': ('Không thể hoàn tất một bước Sale ASN', 'Xem nguyên nhân ở bước đang dở, giữ form WFX rồi bấm Thử lại bước này.'),
     'SALE_ASN_CREATE_REVIEW_EXPIRED': ('Phiên kiểm tra Sale ASN đã hết hiệu lực', 'Chọn lại file Excel để tạo một review mới.'),
     'SALE_ASN_DRAFT_UNAVAILABLE': ('Không tìm thấy đúng form Sale ASN đang làm', 'Quay lại form còn dang dở trên WFX rồi bấm Thử lại bước này.'),

@@ -423,3 +423,20 @@ def test_report_log_lines_hide_urls_and_keep_only_the_tail():
     assert "https://" not in redacted[-1]
     assert "SessionID" not in redacted[-1]
     assert redacted[0] == f"bước {extra + 1}"
+
+
+def test_a_webhook_post_waits_long_enough_for_the_sheet_write(monkeypatch):
+    # n8n trả 200 sau khi ghi xong Runs + Logs; chờ 5 giây làm app tưởng hỏng
+    # và gửi lại cùng event, Sheet nhận trùng dòng cùng Run ID.
+    timeouts: list[float | None] = []
+
+    def urlopen(_request, timeout=None):
+        timeouts.append(timeout)
+        return FakeResponse()
+
+    monkeypatch.setattr(telemetry, "urlopen", urlopen)
+
+    telemetry._post("https://hooks.example.test/wfx", _event())
+
+    assert timeouts == [telemetry.WEBHOOK_TIMEOUT_S]
+    assert telemetry.WEBHOOK_TIMEOUT_S >= 15

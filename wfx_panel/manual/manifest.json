@@ -550,6 +550,7 @@
             ],
             "settings": ["sale-asn-po-search-input"],
             "errors": [
+              "SALE_ASN_BUYER_LIST_NOT_READY",
               "SALE_ASN_BUYER_NOT_CONFIRMED",
               "SALE_ASN_BUYER_NOT_FOUND",
               "SALE_ASN_BUYER_REQUIRED",
