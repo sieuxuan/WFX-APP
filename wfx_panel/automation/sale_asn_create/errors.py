@@ -23,6 +23,7 @@ _FAILURE_REASONS = {
     "SALE_ASN_DRAFT_UNAVAILABLE": "Không tìm thấy đúng form đang làm. Hãy mở lại form Sale ASN còn dang dở để tiếp tục.",
     "SALE_ASN_BUYER_NOT_FOUND": "WFX không có Buyer đã chọn.",
     "SALE_ASN_BUYER_NOT_CONFIRMED": "WFX chưa xác nhận Buyer đã chọn.",
+    "SALE_ASN_BUYER_LIST_NOT_READY": "WFX chưa tải xong danh sách Buyer. Bấm Thử lại bước này.",
     "SALE_ASN_ACTION_NOT_READY": "Nút thao tác trên WFX chưa sẵn sàng.",
     "SALE_ASN_PO_SEARCH_NOT_READY": "WFX chưa trả kết quả tìm PO.",
     "SALE_ASN_PO_SELECTION_NOT_CONFIRMED": "WFX chưa xác nhận được dòng PO đã chọn. Hãy thử tìm lại PO này.",

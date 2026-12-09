@@ -328,6 +328,7 @@ Delivery Terms theo mode đó:
 |---|---|
 | Không có Buyer để chọn | Nút `↻` sẽ nhấp nháy màu vàng khi kho Buyer còn rỗng. Mở đúng phiên WFX rồi bấm `↻`. Ứng dụng không tự quét vì thao tác này mở hẳn form Sale ASN New trên Chrome. |
 | Ô Buyer viền vàng, không có dấu ✓ | Tên đang gõ chưa khớp Buyer nào. Gõ lại và chọn đúng dòng trong danh sách gợi ý. |
+| Báo WFX chưa tải xong danh sách Buyer | WFX chậm nạp dropdown Buyer trên form New. Bấm `Thử lại bước này`; Buyer trong file vẫn đúng, không cần sửa hay quét lại. |
 | File có lỗi | Đọc vị trí ô hoặc dòng trong thông báo, sửa file rồi chọn lại. |
 | Báo một ô số `quá lớn` | Ô Qty, Carton, NW, GW, CBM hoặc giá đang chứa giá trị vượt ngoài phạm vi thực tế (thường do dán nhầm hoặc Excel đổi sang dạng `1E+...`). Nhập lại đúng số rồi chọn file lại. |
 | Không có mã PO khớp chính xác | Sau khi tìm theo PO, ứng dụng có thể tự dùng mã gần giống, ví dụ `779A` cho `779`, khi chỉ một lựa chọn cùng mã PO có tổng `Dispatched Qty` khớp. Nếu file có dòng riêng cho `779A`, ứng dụng dành mã đó cho dòng riêng. |

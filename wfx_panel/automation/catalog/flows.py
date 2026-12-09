@@ -310,7 +310,18 @@ def _catalog_auto_open_blocker(page: Page) -> str | None:
     tab chính đang ở một màn khác còn dữ liệu nhập dở (New/Edit chứng từ,
     form tìm kiếm cổ điển), điều hướng body là mất trắng phần đó. Đọc lỗi
     cũng coi là không an toàn: không chắc thì không đụng.
+
+    Tab đang ẩn (Chrome thu nhỏ hoặc bị cửa sổ khác che kín) cũng phải bỏ qua:
+    lượt tự mở cố ý không đưa Chrome lên trước, mà grid Catalog chỉ được nhận
+    khi ``document.visibilityState`` khác ``hidden``. Cứ chạy tiếp thì chắc
+    chắn hết timeout (~40 giây trên log thật) và lượt Tìm của người dùng phải
+    đứng chờ lượt này xong.
     """
+    try:
+        if page.evaluate("() => document.visibilityState") == "hidden":
+            return "trình duyệt làm việc đang thu nhỏ hoặc bị cửa sổ khác che"
+    except PlaywrightError:
+        return "không đọc được trạng thái trình duyệt làm việc"
     if _catalog_tree_frame_now(page) is not None:
         return None
     for frame in page.frames:
@@ -386,7 +397,7 @@ def _prepare_catalog_master(
             return _result(
                 True,
                 "CATALOG_AUTO_PREPARE_SKIPPED",
-                "Chưa tự mở Catalog để giữ màn WFX đang làm; bấm Tìm khi sẵn sàng.",
+                f"Chưa tự mở Catalog vì {blocker}; bấm Tìm khi sẵn sàng.",
                 category=category_name,
             )
 

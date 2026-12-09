@@ -470,6 +470,33 @@ def test_a_lazy_dropdown_is_opened_once_to_trigger_the_bind(monkeypatch):
     assert cell.clicks == [".select2-selection"]
 
 
+def test_a_dropdown_that_missed_the_first_open_is_opened_again(monkeypatch):
+    # Log thật: một cú mở rơi vào lúc WFX còn dựng control, danh sách rỗng suốt
+    # 15 giây; lượt chạy lại ngay sau đó chọn được Buyer trong 3 giây.
+    clock = install_fake_clock(monkeypatch, buyers_module)
+    cell = BuyerCell([[]] * 30 + [_raw("UFPRO")])
+    frame = BuyerFrame(cell, clock)
+
+    assert buyers_module._buyer_options(frame) == [
+        {"label": "UFPRO", "value": "ufpro"}
+    ]
+    assert cell.clicks == [".select2-selection", ".select2-selection"]
+
+
+def test_an_empty_buyer_list_is_not_reported_as_a_missing_buyer(monkeypatch):
+    clock = install_fake_clock(monkeypatch, buyers_module)
+    frame = BuyerFrame(BuyerCell([[]]), clock)
+    patch_automation(
+        monkeypatch,
+        buyers_module,
+        "_set_control",
+        lambda *_a, **_k: pytest.fail("Danh sách chưa bind thì không được ghi"),
+    )
+
+    with pytest.raises(RuntimeError, match="SALE_ASN_BUYER_LIST_NOT_READY"):
+        buyers_module._select_buyer(frame, "UFPRO")
+
+
 def test_a_dropdown_without_select2_falls_back_to_the_native_select(
     monkeypatch,
 ):
