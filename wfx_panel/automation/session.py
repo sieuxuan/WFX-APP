@@ -70,6 +70,21 @@ def _is_browser_closed_error(exc: BaseException, page: Page | None = None) -> bo
     return False
 
 
+NETWORK_UNAVAILABLE_MESSAGE = (
+    "Không kết nối được tới WFX: máy đang mất mạng hoặc mạng chập chờn. "
+    "Kiểm tra kết nối rồi thử lại; mật khẩu đã lưu vẫn được giữ."
+)
+
+
+def _is_network_error(exc: BaseException) -> bool:
+    """Lỗi mạng của Chromium (``net::ERR_*``), không phải WFX từ chối mật khẩu.
+
+    Trả ``LOGIN_FAILED`` cho lỗi này làm app khóa bộ credential đang lưu, nên
+    chỉ một lần mất mạng là app ngừng tự đăng nhập dù mật khẩu vẫn đúng.
+    """
+    return "net::err_" in str(exc).casefold()
+
+
 def login(
     page: Page,
     user_id: str,
@@ -719,6 +734,8 @@ def run(
             # Không phải WFX từ chối mật khẩu: trả LOGIN_FAILED ở đây sẽ làm app
             # khóa nhầm bộ credential đang lưu.
             return _result(False, "CHROME_CLOSED", CHROME_CLOSED_MESSAGE)
+        if _is_network_error(exc):
+            return _result(False, "NETWORK_UNAVAILABLE", NETWORK_UNAVAILABLE_MESSAGE)
         return _result(False, "LOGIN_FAILED", message)
     finally:
         # Chỉ ngắt Playwright; Chrome là tiến trình độc lập và tiếp tục chạy.

@@ -367,6 +367,34 @@ def test_run_reports_chrome_closed_when_the_page_closes_after_a_timeout(
     assert result["code"] == "CHROME_CLOSED"
 
 
+_OFFLINE_MESSAGE = (
+    "Page.goto: net::ERR_INTERNET_DISCONNECTED at https://wfx.example/wfx_Home.aspx"
+)
+
+
+def test_run_reports_network_unavailable_instead_of_login_failed(
+    monkeypatch, playwright_stub
+):
+    """Log thật: mất mạng lúc đăng nhập bị trả LOGIN_FAILED.
+
+    LOGIN_FAILED làm app khóa bộ credential đang lưu, nên mạng chập chờn một
+    lần là app ngừng tự đăng nhập dù mật khẩu vẫn đúng.
+    """
+    page = FakePage()
+    _prepare_run(monkeypatch, playwright_stub, page, "login")
+
+    def offline(*_a, **_k):
+        raise session.PlaywrightError(_OFFLINE_MESSAGE)
+
+    monkeypatch.setattr(session, "login", offline)
+
+    result = session.run("userA", "secretA", log=lambda _line: None)
+
+    assert result["ok"] is False
+    assert result["code"] == "NETWORK_UNAVAILABLE"
+    assert "wfx.example" not in result["message"]
+
+
 def test_run_keeps_login_timeout_when_the_delayed_check_fails(
     monkeypatch, playwright_stub
 ):
@@ -1358,6 +1386,24 @@ def test_flow_a14b_closing_chrome_during_relogin_keeps_the_password(tmp_path):
     )
 
     assert api._rejected_credential is None
+
+
+def test_flow_a14c_network_loss_during_relogin_keeps_the_password(tmp_path):
+    """Mất mạng giữa lượt tự đăng nhập không phải là sai mật khẩu."""
+    login = FakeLogin(session_alive=True)
+    api, _ = make_api(tmp_path, login, user_id="userA", password="secretA")
+    login.run_results = [
+        {"ok": False, "code": "NETWORK_UNAVAILABLE", "message": "mất mạng"},
+    ]
+
+    result = api._run(
+        "open_module",
+        lambda: {"ok": False, "code": "NOT_LOGGED_IN", "message": "hết phiên"},
+    )
+
+    assert result["code"] == "NETWORK_UNAVAILABLE"
+    assert api._rejected_credential is None
+    assert api._session_active is False
 
 
 def test_flow_a15_saving_the_account_again_re_enables_auto_relogin(tmp_path):

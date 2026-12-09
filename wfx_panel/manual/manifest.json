@@ -35,6 +35,7 @@
             "errors": [
               "LOGIN_FAILED",
               "LOGIN_TIMEOUT",
+              "NETWORK_UNAVAILABLE",
               "SESSION_USER_MISMATCH"
             ]
           }
