@@ -152,6 +152,11 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   Tương tự, lỗi mạng của Chromium (`net::ERR_*`, ví dụ
   `ERR_INTERNET_DISCONNECTED`) khi đăng nhập trả `NETWORK_UNAVAILABLE`
   (lỗi môi trường, không gửi telemetry), không bao giờ là `LOGIN_FAILED`.
+  Lỗi trước khi bám được tab WFX cũng không bao giờ là `LOGIN_FAILED` vì chưa
+  gửi mật khẩu: cổng CDP từ chối (`connect_over_cdp: connect ECONNREFUSED`,
+  Chrome vừa tắt, thường lúc Windows shutdown) trả `CHROME_CLOSED`, không tìm
+  thấy trình duyệt trả `BROWSER_NOT_FOUND`, còn lại (Chrome không mở cổng
+  điều khiển) trả `CHROME_OPEN_FAILED`, đều kèm `failed_stage=connect_browser`.
 - Kết quả gửi sang UI phải kèm `method` của flow sinh ra nó. Kiểm tra nền
   (`maintain_session`) thất bại chỉ được đổi trạng thái phiên, dòng trạng thái và ghi
   đúng một dòng `jobs.json`; không được ép mở sheet Tài khoản đang bị khóa
@@ -223,7 +228,11 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   biết WFX ghi tới đâu), giữ nguyên Chrome rồi mở lại app với
   `--recovered-from-webview2`: bubble hiện, panel không tự bung, có toast. Tối
   đa 3 lần trong 10 phút (`webview2-restarts.json`), quá thì dừng và báo user
-  thoát thủ công. `quit()` đóng cửa sổ có trần 10 giây rồi `os._exit`.
+  thoát thủ công. Windows đang tắt/log off (`GetSystemMetrics(SM_SHUTTINGDOWN)`)
+  thì chỉ ghi `crash.log`: không báo lỗi, không toast, không mở lại. Exit code
+  `0x40010004` (Windows tự kết thúc process) vẫn mở lại app nhưng không gửi
+  `automation_error`: log thật cho thấy mọi báo cáo WebView2 đều là mã này lúc
+  tắt máy, không phải lỗi của app. `quit()` đóng cửa sổ có trần 10 giây rồi `os._exit`.
   Lượt tự mở lại phải thử lấy khóa single-instance lặp lại tối đa 15 giây:
   exe khởi động nhanh hơn bản cũ thoát, và cửa sổ của bản đang chết làm
   `_activate_legacy_window` báo nhầm đã có instance khác (nhánh này chỉ chạy
