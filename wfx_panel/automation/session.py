@@ -49,6 +49,9 @@ _BROWSER_CLOSED_MARKERS = (
     "browser has been closed",
     "target closed",
     "connection closed",
+    # Cổng CDP từ chối kết nối: không còn Chrome nào lắng nghe (vừa bị tắt,
+    # thường do Windows đang shutdown). Chưa hề chạm tới mật khẩu WFX.
+    "connect_over_cdp: connect econnrefused",
 )
 
 
@@ -625,10 +628,14 @@ def run(
     password = password or os.getenv("WFX_PASSWORD", "")
     playwright: Playwright | None = None
     page: Page | None = None
+    # Lỗi trước khi bám được tab WFX là lỗi trình duyệt, không bao giờ là WFX
+    # từ chối mật khẩu: trả LOGIN_FAILED ở đây sẽ khóa nhầm credential đúng.
+    browser_connected = False
     try:
         _start_persistent_chrome(log)
         playwright = sync_playwright().start()
         _browser, page = _connect_to_chrome(playwright)
+        browser_connected = True
         _attach_dialog_handler(page, log)
         _write_log(log, "[SESSION] Đang chờ trang WFX sẵn sàng...")
         auth_surface = _wait_for_auth_surface(
@@ -730,12 +737,22 @@ def run(
     except Exception as exc:
         message = f"{type(exc).__name__}: {exc}"
         _write_log(log, message)
+        stage = {} if browser_connected else {"failed_stage": "connect_browser"}
         if _is_browser_closed_error(exc, page):
             # Không phải WFX từ chối mật khẩu: trả LOGIN_FAILED ở đây sẽ làm app
             # khóa nhầm bộ credential đang lưu.
-            return _result(False, "CHROME_CLOSED", CHROME_CLOSED_MESSAGE)
+            return _result(False, "CHROME_CLOSED", CHROME_CLOSED_MESSAGE, **stage)
         if _is_network_error(exc):
             return _result(False, "NETWORK_UNAVAILABLE", NETWORK_UNAVAILABLE_MESSAGE)
+        if not browser_connected:
+            if isinstance(exc, FileNotFoundError):
+                return _result(False, "BROWSER_NOT_FOUND", str(exc), **stage)
+            return _result(
+                False,
+                "CHROME_OPEN_FAILED",
+                f"Không mở được trình duyệt làm việc: {message}",
+                **stage,
+            )
         return _result(False, "LOGIN_FAILED", message)
     finally:
         # Chỉ ngắt Playwright; Chrome là tiến trình độc lập và tiếp tục chạy.

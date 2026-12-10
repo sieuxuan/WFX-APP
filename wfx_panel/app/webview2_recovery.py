@@ -38,6 +38,32 @@ GAVE_UP_MESSAGE = (
     "chọn Thoát rồi mở lại ứng dụng."
 )
 RECOVERED_MESSAGE = "Giao diện vừa gặp lỗi và đã tự mở lại."
+# GetSystemMetrics(SM_SHUTTINGDOWN): khác 0 khi phiên Windows đang tắt/log off.
+SM_SHUTTINGDOWN = 0x2000
+# 0x40010004 (DBG_TERMINATE_PROCESS): Windows tự kết thúc process, thường lúc
+# shutdown/log off/restart cập nhật. Log thật: mọi báo cáo WEBVIEW2 đều mang mã
+# này và rơi vào giờ tan ca, nên đây không phải lỗi của app để gửi hỗ trợ.
+TERMINATED_BY_WINDOWS_EXIT_CODE = 0x40010004
+
+
+def system_shutting_down() -> bool:
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        return bool(ctypes.windll.user32.GetSystemMetrics(SM_SHUTTINGDOWN))
+    except Exception:  # noqa: BLE001 - không đoán được thì coi như máy vẫn chạy
+        return False
+
+
+def terminated_by_windows(info: dict) -> bool:
+    try:
+        code = int(str(info.get("exit_code") or "").strip())
+    except ValueError:
+        return False
+    # .NET trả ExitCode dạng Int32; đề phòng nơi khác đưa về số có dấu.
+    return code & 0xFFFFFFFF == TERMINATED_BY_WINDOWS_EXIT_CODE
 
 
 def claim_restart(base_dir: Path, now: float) -> bool:
@@ -76,7 +102,12 @@ class WebView2Recovery:
         # Thoát app cũng làm WebView2 kết thúc.
         if app._quitting:
             return
-        self._report(info)
+        # Windows đang tắt: mở lại app chỉ thất bại và không có gì để báo.
+        if system_shutting_down():
+            crash_log.record("WEBVIEW2_EXIT_ON_SHUTDOWN")
+            return
+        if not terminated_by_windows(info):
+            self._report(info)
         if not claim_restart(app.api._base_dir, time.time()):
             crash_log.record("WEBVIEW2_RESTART_GAVE_UP")
             app._notify_native(GAVE_UP_MESSAGE, TOAST_TITLE)

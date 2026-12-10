@@ -395,6 +395,73 @@ def test_run_reports_network_unavailable_instead_of_login_failed(
     assert "wfx.example" not in result["message"]
 
 
+_CDP_REFUSED_MESSAGE = (
+    "BrowserType.connect_over_cdp: connect ECONNREFUSED 127.0.0.1:9222\n"
+    "Call log:\n  - <ws preparing> retrieving websocket url from http://127.0.0.1:9222"
+)
+
+
+def test_run_reports_chrome_closed_when_cdp_refuses_the_connection(
+    monkeypatch, playwright_stub
+):
+    """Log thật 1.1.4/1.1.9/1.3.1: Chrome vừa tắt (máy đang shutdown) nên cổng
+    CDP từ chối kết nối. Lượt này chưa hề gửi mật khẩu cho WFX, vậy mà bị trả
+    ``LOGIN_FAILED`` và app khóa bộ credential đúng."""
+    page = FakePage()
+    _prepare_run(monkeypatch, playwright_stub, page, "login")
+
+    def refused(*_a, **_k):
+        raise session.PlaywrightError(_CDP_REFUSED_MESSAGE)
+
+    monkeypatch.setattr(session, "_connect_to_chrome", refused)
+    monkeypatch.setattr(
+        session, "login", lambda *a, **k: pytest.fail("không được login")
+    )
+
+    result = session.run("userA", "secretA", log=lambda _line: None)
+
+    assert result["ok"] is False
+    assert result["code"] == "CHROME_CLOSED"
+    assert result["failed_stage"] == "connect_browser"
+
+
+def test_run_reports_chrome_open_failed_when_the_port_never_opens(
+    monkeypatch, playwright_stub
+):
+    page = FakePage()
+    _prepare_run(monkeypatch, playwright_stub, page, "login")
+
+    def never_ready(_log):
+        raise TimeoutError("Chrome không mở cổng điều khiển sau 30 giây.")
+
+    monkeypatch.setattr(session, "_start_persistent_chrome", never_ready)
+
+    result = session.run("userA", "secretA", log=lambda _line: None)
+
+    assert result["code"] == "CHROME_OPEN_FAILED"
+    assert result["failed_stage"] == "connect_browser"
+
+
+def test_run_reports_browser_not_found_before_login(monkeypatch, playwright_stub):
+    page = FakePage()
+    _prepare_run(monkeypatch, playwright_stub, page, "login")
+
+    def missing(_log):
+        raise FileNotFoundError("Không tìm thấy trình duyệt Chromium tương thích.")
+
+    monkeypatch.setattr(session, "_start_persistent_chrome", missing)
+
+    result = session.run("userA", "secretA", log=lambda _line: None)
+
+    assert result["code"] == "BROWSER_NOT_FOUND"
+
+
+def test_check_session_treats_a_refused_cdp_port_as_closed_chrome():
+    assert session._is_browser_closed_error(
+        session.PlaywrightError(_CDP_REFUSED_MESSAGE)
+    )
+
+
 def test_run_keeps_login_timeout_when_the_delayed_check_fails(
     monkeypatch, playwright_stub
 ):

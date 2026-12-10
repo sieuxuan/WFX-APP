@@ -339,6 +339,7 @@ def recovery(monkeypatch, tmp_path):
         lambda _base, event: enqueued.append(event),
     )
     monkeypatch.setattr(webview2_recovery, "IDLE_POLL_SECONDS", 0.001)
+    monkeypatch.setattr(webview2_recovery, "system_shutting_down", lambda: False)
     return types.SimpleNamespace(spawned=spawned, exits=exits, enqueued=enqueued)
 
 
@@ -403,6 +404,50 @@ def test_failure_during_normal_quit_is_ignored(recovery, tmp_path):
 
     assert recovery.spawned == []
     assert recovery.enqueued == []
+
+
+TERMINATED_BY_WINDOWS = {
+    **INFO,
+    "reason": "Unexpected",
+    # 0x40010004: mã Windows gán khi tự kết thúc process lúc shutdown/log off.
+    "exit_code": "1073807364",
+}
+
+
+def test_windows_shutdown_is_neither_reported_nor_restarted(
+    recovery, monkeypatch, tmp_path
+):
+    """Log thật: 16/16 báo cáo WEBVIEW2_PROCESS_FAILED đều là lúc tắt máy.
+
+    Mở lại app giữa lúc Windows đang tắt chỉ thất bại, còn báo cáo làm ngập
+    kênh hỗ trợ bằng sự cố không có thật."""
+    monkeypatch.setattr(webview2_recovery, "system_shutting_down", lambda: True)
+    app = _FakeApp(tmp_path, running=[True])
+
+    webview2_recovery.WebView2Recovery(app).handle(TERMINATED_BY_WINDOWS)
+
+    assert recovery.enqueued == []
+    assert recovery.spawned == []
+    assert recovery.exits == []
+    assert app.events == []
+    assert app.notifications == []
+
+
+def test_webview_killed_by_windows_still_recovers_without_a_report(
+    recovery, tmp_path
+):
+    app = _FakeApp(tmp_path)
+
+    webview2_recovery.WebView2Recovery(app).handle(TERMINATED_BY_WINDOWS)
+
+    assert recovery.enqueued == []
+    assert recovery.exits == [0]
+
+
+def test_shutdown_probe_never_raises(monkeypatch):
+    monkeypatch.setattr(webview2_recovery.sys, "platform", "linux")
+
+    assert webview2_recovery.system_shutting_down() is False
 
 
 def test_crash_loop_stops_restarting_and_tells_the_user(recovery, tmp_path):
