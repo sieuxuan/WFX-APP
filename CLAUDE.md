@@ -157,6 +157,17 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   Chrome vừa tắt, thường lúc Windows shutdown) trả `CHROME_CLOSED`, không tìm
   thấy trình duyệt trả `BROWSER_NOT_FOUND`, còn lại (Chrome không mở cổng
   điều khiển) trả `CHROME_OPEN_FAILED`, đều kèm `failed_stage=connect_browser`.
+  WFX báo kết quả đăng nhập bằng `wfx_home.aspx?<mã>&UserID=…` + alert, và dựng
+  OTP (`#txtMFA`), captcha (`#txtCaptcha`), đổi mật khẩu (`#txtCnfrmPassword`)
+  ngay trên trang. Mỗi bước chờ sau Next/Log In phải đọc URL TRƯỚC (alert chặn
+  JS trong trang; probe DOM dùng `wait_for` có trần, không `count()`), rồi mới
+  probe: `?Error`/`?FailedCount^n…` → `LOGIN_FAILED`; khóa 15 phút, hết hạn
+  mật khẩu, chặn IP, OTP/captcha/đổi mật khẩu → `LOGIN_ACTION_REQUIRED` (không
+  gửi telemetry); `?MultipleLogin` → `SESSION_USER_MISMATCH`. Không bao giờ chờ
+  đủ 45 giây rồi báo `LOGIN_TIMEOUT` cho các trường hợp này. Cả hai mã đều khóa
+  tự đăng nhập lại (kể cả khi đến từ lượt `login`/`open_chrome`) cho tới khi
+  người dùng lưu credential mới hoặc bấm Đăng nhập; lượt bị chặn trả lại đúng
+  mã/câu cũ.
 - Kết quả gửi sang UI phải kèm `method` của flow sinh ra nó. Kiểm tra nền
   (`maintain_session`) thất bại chỉ được đổi trạng thái phiên, dòng trạng thái và ghi
   đúng một dòng `jobs.json`; không được ép mở sheet Tài khoản đang bị khóa
@@ -930,6 +941,11 @@ Các workflow riêng hiện có:
   có Dispatched Qty bằng tổng của nhiều dòng chưa xử lý cùng PO + Style,
   kể cả khi chúng nằm cách nhau. Chỉ xét tổng theo thứ tự dòng của nhóm.
   Thêm OC/GDN tổng đúng một lần và ghi nhận các dòng ghép trong review.
+  Value checkbox popup là `<OrderId>_<rowId>`, một dòng popup gộp nhiều
+  shipment line thì nối bằng `|`; phải lấy mọi rowId (`_selection_row_ids`).
+  Nếu WFX tách nhóm thành các dòng không chia được theo Qty từng dòng file
+  (ví dụ 3 màu → 2 dòng), áp luật một dòng file ↔ nhiều dòng WFX: số liệu tổng
+  chỉ ghi vào dòng WFX trên cùng, không báo lỗi ghép dòng.
   Binding giữ qua checkpoint và retry. Trước khi điền Order Details, xác
   nhận identity và tổng Qty trên WFX. Nếu WFX giữ một dòng tổng, cộng các số
   liệu đóng gói và giữ nguyên ô WFX khi giá, ngày hoặc Container/ Seal no
@@ -1005,7 +1021,11 @@ Các workflow riêng hiện có:
   `Add & Continue`; ở PO cuối phải giữ checkbox đang chọn và click đúng link
   `OK` bên trong cell action để WFX vừa add PO cuối vừa đóng popup. Không click
   theo tọa độ/viewport: Search, Add và action popup phải hoạt động khi WFX bị
-  scroll hoặc Chrome không ở foreground. Nếu WFX tự đóng popup giữa hai PO,
+  scroll hoặc Chrome không ở foreground. Mọi lượt Search đều làm popup thay
+  document; phần phục hồi nhận "0 kết quả" khi popup mới giữ đúng PO vừa tìm
+  trong `#txtOCNo`, không còn loading và rỗng liên tục 1,5 giây, thay vì tìm
+  lại tới hết 40 giây rồi báo `SALE_ASN_PO_SEARCH_NOT_READY`.
+  Nếu WFX tự đóng popup giữa hai PO,
   automation phải xác nhận các dòng vừa thêm trong Order Details, mở lại Add
   Order Details và tiếp tục đúng dòng kế, không thêm lại dòng đã có. Không click
   cell `td` bao ngoài, và không bấm `Add & Continue` trước `OK` vì thao tác đó

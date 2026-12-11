@@ -40,6 +40,7 @@ from wfx_panel.automation.sale_asn_create.line_mapping import (
     _combined_line_owners,
     _line_group,
     _order_style_matches,
+    _selection_row_ids,
     _separate_line_groups,
 )
 from wfx_panel.automation.sale_asn_create.po import (
@@ -602,8 +603,9 @@ def _resolve_separate_order_lines(
         ]
         binding = bindings.get(source_row) or {}
         chosen_ids = {
-            str(candidate.get("selection_value") or "").rpartition("_")[2]
+            row_id
             for candidate in binding.get("candidates", ())
+            for row_id in _selection_row_ids(candidate)
         }
         stored_ids = {str(target["row_id"]) for target in binding.get("targets", ())}
         chosen_quantities = [
@@ -790,17 +792,31 @@ def _fill_order_details(
         # Ghi riêng khi xác định được đích theo Qty của mỗi dòng Excel.
         parts = [source_rows[source_row], *combined_parts[source_row]]
         candidates = [{**item, "dispatched_qty": item.get("qty")} for item in chosen]
+        split_targets: dict[int, list[dict]] = {}
         for part in parts:
             chosen_part = _unique_dispatched_qty_subset(candidates, _decimal_or_none(part.get("qty")))
             if not chosen_part:
-                raise RuntimeError(
-                    f"SALE_ASN_TABLE_MAPPING_FAILED:{_row_label(part)}: "
-                    "không xác định được đích riêng trong Order Details."
-                )
-            targets[part["source_row"]] = chosen_part
+                split_targets = {}
+                break
+            split_targets[part["source_row"]] = chosen_part
             used_ids = {item["row_id"] for item in chosen_part}
             candidates = [item for item in candidates if item["row_id"] not in used_ids]
-        fill_rows.extend(parts)
+        if split_targets:
+            targets.update(split_targets)
+            fill_rows.extend(parts)
+            continue
+        # WFX tách theo shipment line chứ không theo màu (log thật: 3 dòng màu,
+        # 2 dòng WFX): không có cách chia theo Qty. Áp đúng luật của một dòng
+        # file ứng với nhiều dòng WFX: số liệu tổng chỉ ghi vào dòng trên cùng,
+        # không phân bổ, các dòng WFX còn lại giữ nguyên.
+        _write_log(
+            log,
+            f"[SALE ASN] {_row_label(parts[0])}: WFX tách nhóm {len(parts)} dòng "
+            f"thành {len(chosen)} dòng không khớp Qty từng dòng; ghi số liệu tổng "
+            "vào dòng WFX trên cùng.",
+        )
+        targets[source_row] = chosen[:1]
+        fill_rows.append(row)
     columns = ORDER_FIELD_COLUMNS
     if first_container_row := next(
         (row for row in fill_rows if str(row.get("container_seal_no") or "").strip()), None

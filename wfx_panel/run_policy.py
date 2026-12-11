@@ -86,6 +86,7 @@ SESSION_LOST = frozenset(
         "SESSION_USER_MISMATCH",
         "MISSING_CREDENTIALS",
         "LOGIN_FAILED",
+        "LOGIN_ACTION_REQUIRED",
         "LOGIN_TIMEOUT",
         "NETWORK_UNAVAILABLE",
         "SESSION_CHECK_FAILED",
@@ -119,6 +120,9 @@ NON_REPORTABLE_FAILURES = frozenset(
         "CHROME_CLOSED",
         "NETWORK_UNAVAILABLE",
         "MISSING_CREDENTIALS",
+        # WFX đòi OTP/captcha/đổi mật khẩu hoặc đang khóa tài khoản: trạng thái
+        # tài khoản, không phải lỗi automation.
+        "LOGIN_ACTION_REQUIRED",
         "NOT_LOGGED_IN",
         "NO_RESULTS",
         "MULTIPLE_RESULTS",

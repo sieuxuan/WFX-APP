@@ -436,26 +436,81 @@ def _search_po(
         raise
 
 
+# Sau Search, WFX thay cả document của popup (log thật: mọi lượt tìm đều có
+# "popup Add PO vừa tải lại"). Khi tìm ra 0 dòng, document mới không có dòng
+# kết quả nào; trước đây phần phục hồi coi đó là "chưa render", tìm lại từ đầu
+# và lặp tới hết 40 giây rồi báo SALE_ASN_PO_SEARCH_NOT_READY. Chỉ nhận "0 kết
+# quả" khi đúng popup đang giữ PO vừa tìm, không còn lớp loading và trạng thái
+# rỗng đứng yên đủ lâu.
+PO_EMPTY_RESULTS_SETTLE_SECONDS = 1.5
+
+_PO_POPUP_STATE_JS = r"""() => {
+    const popup = document.querySelector('#wfx_GMPOAsnSearch');
+    const input = popup?.querySelector('#txtOCNo');
+    if (!input) return null;
+    const shown = element => {
+        if (!element || !element.isConnected) return false;
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return style.display !== 'none'
+            && style.visibility !== 'hidden'
+            && rect.width > 0 && rect.height > 0;
+    };
+    const busy = [
+        '.blockUI', '.ui-widget-overlay', '.loading',
+        '[id*="loading" i]', '[id*="progress" i]'
+    ].some(selector => [...document.querySelectorAll(selector)].some(shown));
+    return {value: String(input.value || '').trim(), busy};
+}"""
+
+
+def _settled_empty_po_popup(frame: Frame, expected_po: str) -> bool:
+    """Popup của đúng lượt tìm ``expected_po`` đã render xong mà không có dòng."""
+    state = frame.evaluate(_PO_POPUP_STATE_JS)
+    if not state or state.get("busy"):
+        return False
+    if _fold(state.get("value")) != _fold(expected_po):
+        return False
+    table = frame.locator(PO_RESULTS_TABLE_SELECTOR).first
+    if table.count() and table.is_visible():
+        return not list(table.evaluate(_PO_RESULTS_JS) or [])
+    return True
+
+
 def _recover_submitted_po_results(
     context: Any,
     *,
     timeout_s: float,
+    expected_po: str | None = None,
 ) -> tuple[Frame, list[dict]] | None:
-    """Nhận bảng kết quả mà WFX đã render sau khi Search đổi document."""
+    """Nhận bảng kết quả mà WFX đã render sau khi Search đổi document.
+
+    ``expected_po`` là PO vừa điền khi lượt tìm có tiêu chí PO; chỉ khi đó mới
+    được kết luận 0 kết quả.
+    """
 
     deadline = time.monotonic() + timeout_s
+    empty_since: dict[int, float] = {}
     while time.monotonic() < deadline:
+        seen_empty: set[int] = set()
         for page in reversed(context.pages):
             for frame in reversed(page.frames):
                 try:
                     table = frame.locator(PO_RESULTS_TABLE_SELECTOR).first
-                    if not table.count() or not table.is_visible():
-                        continue
-                    candidates = list(table.evaluate(_PO_RESULTS_JS) or [])
-                    if candidates:
-                        return frame, candidates
+                    if table.count() and table.is_visible():
+                        candidates = list(table.evaluate(_PO_RESULTS_JS) or [])
+                        if candidates:
+                            return frame, candidates
+                    if expected_po and _settled_empty_po_popup(frame, expected_po):
+                        key = id(frame)
+                        seen_empty.add(key)
+                        first_seen = empty_since.setdefault(key, time.monotonic())
+                        if time.monotonic() - first_seen >= PO_EMPTY_RESULTS_SETTLE_SECONDS:
+                            return frame, []
                 except PlaywrightError:
                     continue
+        # Trạng thái rỗng phải liên tục; một lượt thấy loading/khác PO là đếm lại.
+        empty_since = {key: value for key, value in empty_since.items() if key in seen_empty}
         if context.pages:
             _wait(context.pages[0], 100)
     return None
@@ -510,6 +565,11 @@ def _auto_add_po_with_frame_retry(
                 recovered = _recover_submitted_po_results(
                     context,
                     timeout_s=min(8, remaining),
+                    expected_po=(
+                        str(row.get("po_no") or "").strip()
+                        if "po" in tuple(changed.fields or ())
+                        else None
+                    ),
                 )
                 if recovered is not None:
                     popup_frame, candidates = recovered

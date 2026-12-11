@@ -39,6 +39,22 @@ def _selection_identity(candidate: dict) -> tuple[str, str, str]:
     )
 
 
+def _selection_row_ids(candidate: dict) -> set[str]:
+    """Các row id Order Details mà một dòng popup Add PO sẽ tạo ra.
+
+    Checkbox của popup có value ``<OrderId>_<rowId>``. Một dòng popup gộp nhiều
+    shipment line thì WFX nối các cặp bằng ``|`` (log thật 11/12/2026:
+    ``7740027014_31937|7740027014_31938``). Chỉ lấy phần sau ``_`` cuối của cả
+    chuỗi thì mất ``31937`` và Order Details báo không ghép được dòng.
+    """
+    value = str(candidate.get("selection_value") or "")
+    return {
+        part.strip().rpartition("_")[2]
+        for part in value.split("|")
+        if part.strip()
+    } - {""}
+
+
 def _can_match_po_group(rows: Sequence[dict]) -> bool:
     """Cho phép dùng thứ tự WFX khi các dòng trùng Qty không có dữ liệu mâu thuẫn."""
     if len({_fold(row.get("destination")) for row in rows}) != 1:
