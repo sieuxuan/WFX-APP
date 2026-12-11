@@ -902,7 +902,7 @@ def test_auto_add_po_uses_results_already_rendered_after_document_change(monkeyp
     patch_automation(
         monkeypatch, sale_asn_create,
         "_recover_submitted_po_results",
-        lambda selected_context, *, timeout_s: (
+        lambda selected_context, *, timeout_s, expected_po=None: (
             result_frame,
             candidates,
         ),

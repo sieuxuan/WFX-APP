@@ -5,6 +5,7 @@ Tách nguyên văn từ login.py — không đổi logic.
 
 from __future__ import annotations
 
+import re
 from urllib.parse import parse_qs, urlparse
 
 from wfx_panel.automation._common import (
@@ -88,6 +89,156 @@ def _is_network_error(exc: BaseException) -> bool:
     return "net::err_" in str(exc).casefold()
 
 
+class LoginRejected(Exception):
+    """WFX trả lời lượt đăng nhập bằng một trạng thái không phải phiên mới.
+
+    ``reason`` là định danh ngắn để ghi log; không bao giờ chứa User ID.
+    """
+
+    def __init__(self, code: str, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.reason = reason
+        self.message = message
+
+
+# Trang đăng nhập WFX báo kết quả bằng cách chuyển về ``wfx_home.aspx?<mã>``
+# rồi bật alert (đọc từ script của chính trang). Trước đây app không đọc mã
+# này mà chờ menu Catalog đủ 45 giây rồi báo "WFX phản hồi chậm": sai mật khẩu
+# không bị khóa lại nên app cứ tự đăng nhập tiếp, mỗi lượt thêm một lần sai,
+# cho tới khi WFX khóa tài khoản.
+_LOGIN_REDIRECT_REJECTIONS: dict[str, tuple[str, str, str]] = {
+    "error": (
+        "LOGIN_FAILED",
+        "invalid_user",
+        "WFX báo sai User ID hoặc mật khẩu (Invalid User). Kiểm tra lại rồi "
+        "lưu mật khẩu đúng trong Cài đặt.",
+    ),
+    "unsuccessfullattempts": (
+        "LOGIN_ACTION_REQUIRED",
+        "account_locked",
+        "WFX đã tạm khóa tài khoản 15 phút vì nhập sai mật khẩu nhiều lần. "
+        "Chờ hết thời gian khóa, kiểm tra lại mật khẩu rồi bấm Đăng nhập.",
+    ),
+    "passwordexpired": (
+        "LOGIN_ACTION_REQUIRED",
+        "password_expired",
+        "Mật khẩu WFX đã hết hạn. Liên hệ quản trị viên WFX để đặt lại, rồi "
+        "lưu mật khẩu mới trong Cài đặt.",
+    ),
+    "error=invalidip": (
+        "LOGIN_ACTION_REQUIRED",
+        "ip_restricted",
+        "WFX chặn đăng nhập từ mạng hiện tại (giới hạn IP). Liên hệ quản trị "
+        "viên WFX.",
+    ),
+    "multiplelogin": (
+        "SESSION_USER_MISMATCH",
+        "multiple_login",
+        "Trình duyệt làm việc đang đăng nhập WFX bằng tài khoản khác. Hãy "
+        "đăng xuất WFX trong trình duyệt rồi thử lại.",
+    ),
+}
+_FAILED_COUNT_RE = re.compile(r"^failedcount\^(\d+)and[^^]*\^(\d+)$")
+
+# Các bước xác thực thêm WFX dựng ngay trên wfx_home.aspx (không đổi URL,
+# không alert). App không được tự làm thay người dùng.
+_LOGIN_CHALLENGES: tuple[tuple[str, str, str], ...] = (
+    (
+        "#txtMFA",
+        "mfa_required",
+        "WFX đang yêu cầu mã OTP. Nhập mã OTP trên trình duyệt làm việc, "
+        "xong rồi bấm Đăng nhập trong ứng dụng.",
+    ),
+    (
+        "#txtCaptcha",
+        "captcha_required",
+        "WFX đang yêu cầu nhập mã captcha. Hoàn tất đăng nhập trên trình "
+        "duyệt làm việc, xong rồi bấm Đăng nhập trong ứng dụng.",
+    ),
+    (
+        "#txtCnfrmPassword",
+        "password_change_required",
+        "WFX yêu cầu đổi mật khẩu. Đổi mật khẩu trên trình duyệt làm việc, "
+        "rồi lưu mật khẩu mới trong Cài đặt.",
+    ),
+)
+_LOGIN_PROBE_MS = 150
+
+
+def _login_redirect_rejection(url: str | None) -> LoginRejected | None:
+    """Đọc mã lỗi WFX đặt trên ``wfx_home.aspx?<mã>&UserID=…``.
+
+    Chỉ đọc phần trước dấu ``&`` đầu tiên giống script của WFX; phần sau mang
+    User ID nên không bao giờ được đưa vào message hay log.
+    """
+    try:
+        parsed = urlparse(str(url or ""))
+    except ValueError:
+        return None
+    if not parsed.path.casefold().endswith("/wfx_home.aspx"):
+        return None
+    head = parsed.query.split("&", 1)[0].strip().casefold()
+    if not head:
+        return None
+    known = _LOGIN_REDIRECT_REJECTIONS.get(head)
+    if known is not None:
+        return LoginRejected(*known)
+    counted = _FAILED_COUNT_RE.match(head)
+    if counted:
+        failed, allowed = counted.groups()
+        return LoginRejected(
+            "LOGIN_FAILED",
+            "wrong_password",
+            f"WFX báo sai mật khẩu: đã sai {failed} lần, sai tới {allowed} "
+            "lần thì tài khoản bị khóa. Kiểm tra lại rồi lưu mật khẩu đúng "
+            "trong Cài đặt.",
+        )
+    return None
+
+
+def _shown_within(page: Page, selector: str, state: str = "visible") -> bool:
+    """Probe có trần thời gian.
+
+    ``count()`` không có timeout và treo khi WFX đang mở alert (JavaScript của
+    trang bị chặn), còn ``wait_for`` luôn trả về sau ``_LOGIN_PROBE_MS``.
+    """
+    try:
+        page.locator(selector).first.wait_for(state=state, timeout=_LOGIN_PROBE_MS)
+        return True
+    except PlaywrightTimeoutError:
+        return False
+    except PlaywrightError as error:
+        if _is_browser_closed_error(error, page):
+            raise
+        return False
+
+
+def _await_login_step(
+    page: Page,
+    selector: str,
+    state: str,
+    label: str,
+    timeout_ms: int = LOGIN_PAGE_TIMEOUT_MS,
+) -> None:
+    """Chờ bước đăng nhập kế tiếp, dừng ngay khi WFX đã trả lời khác đi."""
+    deadline = time.monotonic() + timeout_ms / 1000
+    while True:
+        rejection = _login_redirect_rejection(page.url)
+        if rejection is not None:
+            raise rejection
+        if _shown_within(page, selector, state):
+            return
+        for challenge, reason, message in _LOGIN_CHALLENGES:
+            if _shown_within(page, challenge):
+                raise LoginRejected("LOGIN_ACTION_REQUIRED", reason, message)
+        if time.monotonic() >= deadline:
+            raise PlaywrightTimeoutError(
+                f"{label}: Timeout {timeout_ms}ms exceeded."
+            )
+        _wait(page, 250)
+
+
 def login(
     page: Page,
     user_id: str,
@@ -105,16 +256,19 @@ def login(
     page.locator("#txtCompany").fill(company_id)
     _click(page.locator("#btlLogin[value='Next']"))
 
-    password_input = page.locator("#txtPassword")
-    password_input.wait_for(state="visible", timeout=LOGIN_PAGE_TIMEOUT_MS)
-    password_input.fill(password)
+    _await_login_step(
+        page, "#txtPassword", "visible", "Chờ ô mật khẩu sau khi bấm Next"
+    )
+    page.locator("#txtPassword").fill(password)
     _click(page.locator("#btlLogin[value='Log In']"))
 
     # Catalog là menu phổ thông. Không dùng một menu Admin làm điều kiện login:
     # tài khoản thường có thể đăng nhập hợp lệ nhưng không có System Coding.
-    page.locator(f"xpath={CATALOG_XPATH}").wait_for(
-        state="attached",
-        timeout=LOGIN_PAGE_TIMEOUT_MS,
+    _await_login_step(
+        page,
+        f"xpath={CATALOG_XPATH}",
+        "attached",
+        "Chờ menu WFX sau khi bấm Log In",
     )
 
 
@@ -702,6 +856,9 @@ def run(
         )
     except CDPConnectTimeout as exc:
         return _result(False, "CDP_CONNECT_TIMEOUT", str(exc), failed_stage="connect_browser")
+    except LoginRejected as exc:
+        _write_log(log, f"[SESSION] WFX không cho đăng nhập: {exc.reason}")
+        return _result(False, exc.code, exc.message, login_rejection=exc.reason)
     except PlaywrightTimeoutError as exc:
         try:
             delayed_surface = (

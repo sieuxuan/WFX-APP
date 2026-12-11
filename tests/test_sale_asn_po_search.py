@@ -1274,3 +1274,96 @@ def test_a_single_row_whose_qty_matches_is_added_with_a_confirmation_log(
     assert added is True
     assert len(picked) == 1
     assert any("khớp Dispatched Qty" in line for line in lines)
+
+
+# --- 0 kết quả sau khi popup thay document --------------------------------
+# Log thật 10–11/12/2026: mọi lượt Search đều làm popup Add PO tải lại. Lượt
+# tìm ra 0 dòng bị coi là "chưa render", tìm lại tới hết 40 giây và báo
+# SALE_ASN_PO_SEARCH_NOT_READY; cả Sheet log không có dòng "PO → 0 kết quả".
+
+
+class EmptyPopupFrame(RecoveryFrame):
+    def __init__(self, *, value="PO133372", busy=False, table=None):
+        super().__init__(table or Node(evaluate_result=[]))
+        self.state = {"value": value, "busy": busy}
+
+    def evaluate(self, _script, *_args):
+        return self.state
+
+
+def test_recovery_accepts_a_settled_empty_search_for_the_same_po(monkeypatch):
+    clock = install_fake_clock(monkeypatch, po)
+    frame = EmptyPopupFrame()
+    context = RecoveryContext(RecoveryPage(frame, clock=clock))
+
+    started = clock.monotonic()
+    recovered = po._recover_submitted_po_results(
+        context, timeout_s=5, expected_po="po133372"
+    )
+
+    assert recovered == (frame, [])
+    # Phải đứng yên đủ lâu, không kết luận rỗng ngay ở lượt quét đầu.
+    assert clock.monotonic() - started >= po.PO_EMPTY_RESULTS_SETTLE_SECONDS
+
+
+def test_recovery_accepts_an_empty_popup_without_a_results_table(monkeypatch):
+    clock = install_fake_clock(monkeypatch, po)
+    frame = EmptyPopupFrame(table=Node(count=0))
+    context = RecoveryContext(RecoveryPage(frame, clock=clock))
+
+    assert po._recover_submitted_po_results(
+        context, timeout_s=5, expected_po="PO133372"
+    ) == (frame, [])
+
+
+@pytest.mark.parametrize(
+    "frame_kwargs",
+    [
+        {"value": "PO999999"},  # document cũ hoặc của lượt tìm khác
+        {"value": ""},  # WFX không giữ giá trị đã điền: không đủ bằng chứng
+        {"busy": True},  # vẫn đang tải
+    ],
+)
+def test_recovery_does_not_conclude_zero_results_without_proof(
+    monkeypatch, frame_kwargs
+):
+    clock = install_fake_clock(monkeypatch, po)
+    context = RecoveryContext(
+        RecoveryPage(EmptyPopupFrame(**frame_kwargs), clock=clock)
+    )
+
+    assert po._recover_submitted_po_results(
+        context, timeout_s=3, expected_po="PO133372"
+    ) is None
+
+
+def test_the_retry_loop_passes_the_searched_po_to_recovery(monkeypatch):
+    install_fake_clock(monkeypatch, po)
+    attempts: list[dict] = []
+    recovery_calls: list[dict] = []
+
+    def auto_add(_frame, _row, _log, **kwargs):
+        attempts.append(kwargs)
+        if len(attempts) == 1:
+            raise _POFrameChanged(fields=("po",), search_submitted=True)
+        return False, [], "PO No."
+
+    def recover(_context, **kwargs):
+        recovery_calls.append(kwargs)
+        return "new-frame", []
+
+    patch_automation(monkeypatch, po, "_auto_add_po", auto_add)
+    patch_automation(monkeypatch, po, "_recover_submitted_po_results", recover)
+
+    added, candidates, _reason, frame = po._auto_add_po_with_frame_retry(
+        RecoveryContext(),
+        "old-frame",
+        _row(),
+        lambda _line: None,
+        final=False,
+        search_fields=("po",),
+    )
+
+    assert (added, candidates, frame) == (False, [], "new-frame")
+    assert recovery_calls[0]["expected_po"] == _row()["po_no"]
+    assert attempts[1]["recovered_search"] == (("po",), [])

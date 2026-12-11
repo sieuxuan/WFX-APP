@@ -78,6 +78,7 @@ class PanelAPI:
         # từ chối: mỗi cú bấm của người dùng là một lần nhập sai nữa, đủ nhiều
         # là WFX khóa tài khoản.
         self._rejected_credential: str | None = None
+        self._rejected_login: dict[str, str] | None = None
         self._current_run_id: str | None = None
         # time.monotonic() lúc lượt hiện tại bắt đầu: mỗi dòng log của Run ID
         # mang "+giây" để thấy thời gian dồn vào bước nào.

@@ -217,6 +217,7 @@ ERROR_CODE_INFO = {
     'FILTER_RESULTS_NOT_READY': ('Kết quả lọc chưa ổn định', 'Chờ bảng tải xong rồi tìm lại.'),
     'FILTER_VALUE_NOT_CONFIRMED': ('WFX chưa nhận giá trị ô lọc', 'Mở lại ô lọc rồi nhập lại.'),
     'LOGIN_FAILED': ('Đăng nhập WFX thất bại', 'Kiểm tra tài khoản, Company và trạng thái trang đăng nhập.'),
+    'LOGIN_ACTION_REQUIRED': ('WFX cần bạn xử lý thêm khi đăng nhập', 'Hoàn tất OTP, captcha hoặc đổi mật khẩu trên trình duyệt làm việc; nếu tài khoản bị khóa, chờ 15 phút rồi đăng nhập lại.'),
     'SESSION_USER_MISMATCH': ('Trình duyệt đang mở tài khoản WFX khác', 'Đăng xuất WFX trong trình duyệt làm việc rồi đăng nhập lại từ app.'),
     'COSTING_CLEAR_FAILED': ('Không thể Clear toàn bộ Dependency', 'Giữ đúng CostSheet Open đang chọn, kiểm tra Log rồi thử lại.'),
     'COSTING_CLEAR_DEPENDENCY_TARGET_CHANGED': ('Section Costing đã đổi khi đang Clear', 'Chờ Costing tải ổn định rồi bấm Clear All Dependency lại.'),
