@@ -1,5 +1,31 @@
 [
   {
+    "version": "1.3.2",
+    "date": "2026-12-19",
+    "highlights": [
+      {
+        "title": "Đăng nhập báo rõ lý do khi WFX từ chối",
+        "body": "Khi sai mật khẩu, tài khoản bị khóa tạm thời, mật khẩu hết hạn hoặc WFX yêu cầu mã xác thực, ứng dụng báo ngay lý do thay vì chờ 45 giây. Ứng dụng cũng không tự đăng nhập lại bằng thông tin vừa bị từ chối, để tránh làm khóa tài khoản.",
+        "entry": "bat-dau-dang-nhap"
+      },
+      {
+        "title": "Mất mạng hoặc đóng trình duyệt không còn khóa mật khẩu đã lưu",
+        "body": "Nếu mạng bị ngắt hoặc trình duyệt làm việc vừa đóng trong lúc đăng nhập, ứng dụng báo đúng nguyên nhân và giữ nguyên mật khẩu đã lưu.",
+        "entry": "bat-dau-dang-nhap"
+      },
+      {
+        "title": "Sale ASN ổn định hơn khi WFX chậm",
+        "body": "Ứng dụng chờ WFX trả xong kết quả tìm PO, báo rõ khi PO không có kết quả và tự đăng nhập lại nếu phiên hết hạn lúc mở form New. Dòng WFX gộp nhiều lô hàng cũng được ghép đúng với file Excel.",
+        "entry": "don-hang-sale-asn"
+      },
+      {
+        "title": "Nhắc bấm OK khi hộp thông báo WFX chặn kết nối",
+        "body": "Một hộp thông báo WFX đang mở trên trình duyệt có thể làm ứng dụng không kết nối được. Câu báo lỗi nay hướng dẫn bấm OK trên hộp đó rồi kiểm tra lại.",
+        "entry": "bat-dau-trinh-duyet"
+      }
+    ]
+  },
+  {
     "version": "1.3.1",
     "date": "2026-12-08",
     "highlights": [

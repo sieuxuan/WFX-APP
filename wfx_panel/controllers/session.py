@@ -28,6 +28,11 @@ from wfx_panel.automation import runtime as automation_runtime
 from wfx_panel.automation.runtime import RUNTIME as AUTOMATION_RUNTIME
 from wfx_panel.run_policy import AUTO_RELOGIN_EXCLUDED_METHODS
 
+# WFX đã trả lời rõ là không cho bộ credential này vào (sai mật khẩu, khóa,
+# OTP, captcha, bắt đổi mật khẩu). Tự đăng nhập lại bằng đúng bộ đó chỉ thêm
+# một lần nhập sai hoặc xóa bước người dùng đang làm dở trên Chrome.
+REJECTED_LOGIN_CODES = frozenset({"LOGIN_FAILED", "LOGIN_ACTION_REQUIRED"})
+
 
 class SessionController:
     def __init__(self, panel: PanelAPI) -> None:
@@ -125,6 +130,7 @@ class SessionController:
                 account["user_id"],
                 account["password"],
             )
+            self._remember_rejection(account, result)
             return panel._with_admin_access(result)
 
         return panel._run("login", action)
@@ -186,6 +192,7 @@ class SessionController:
                 account["user_id"],
                 account["password"],
             )
+            self._remember_rejection(account, logged_in)
             result = {
                 **logged_in,
                 "chrome_alive": True,
@@ -246,6 +253,23 @@ class SessionController:
             f"{user_id.strip().casefold()}\x00{password}".encode()
         ).hexdigest()
 
+    def _remember_rejection(self, account: dict, result: Any) -> None:
+        """Ghi nhớ bộ credential WFX vừa từ chối để lượt nền không thử lại."""
+        if not isinstance(result, dict):
+            return
+        code = str(result.get("code") or "")
+        if code not in REJECTED_LOGIN_CODES:
+            return
+        panel = self._panel
+        panel._rejected_credential = self._credential_fingerprint(
+            str(account.get("user_id") or "").strip(),
+            str(account.get("password") or ""),
+        )
+        panel._rejected_login = {
+            "code": code,
+            "message": str(result.get("message") or ""),
+        }
+
     def _credential_state(self) -> str:
         panel = self._panel
         reader = getattr(panel._prefs, "credential_status", None)
@@ -273,6 +297,14 @@ class SessionController:
                 "[SESSION] Bỏ qua tự đăng nhập lại: WFX đã từ chối đúng tài "
                 "khoản/mật khẩu này. Hãy cập nhật lại trong Cài đặt."
             )
+            previous = getattr(panel, "_rejected_login", None) or {}
+            if previous.get("code") == "LOGIN_ACTION_REQUIRED":
+                return {
+                    "ok": False,
+                    "code": "LOGIN_ACTION_REQUIRED",
+                    "message": previous.get("message")
+                    or "WFX cần bạn hoàn tất đăng nhập trên trình duyệt.",
+                }
             return {
                 "ok": False,
                 "code": "LOGIN_FAILED",
@@ -284,11 +316,7 @@ class SessionController:
         panel._log("[SESSION] Phiên WFX đã hết hạn; đang tự đăng nhập lại...")
         restored = self._login_run(user_id, password)
         if not isinstance(restored, dict) or not restored.get("ok"):
-            if (
-                isinstance(restored, dict)
-                and str(restored.get("code") or "") == "LOGIN_FAILED"
-            ):
-                panel._rejected_credential = fingerprint
+            self._remember_rejection(account, restored)
             return restored if isinstance(restored, dict) else {
                 "ok": False,
                 "code": "LOGIN_FAILED",

@@ -44,6 +44,8 @@ phải nhập lại mỗi ngày.
 | Ứng dụng mở lại màn hình nhập tài khoản | WFX đã từ chối phiên cũ. Nhập lại mật khẩu rồi bấm lưu. |
 | Báo chưa có trình duyệt | Bấm `Mở trình duyệt` trên dải thông báo màu ở đầu bảng điều khiển. |
 | Báo trình duyệt đang mở tài khoản WFX khác | Đăng xuất WFX trong trình duyệt làm việc rồi bấm lưu lại. |
+| Báo WFX sai User ID hoặc mật khẩu | WFX đã trả lời là sai thông tin đăng nhập. Ứng dụng ngừng tự thử lại để tài khoản không bị khóa. Kiểm tra lại mật khẩu rồi bấm lưu. |
+| Báo WFX cần bạn xử lý thêm khi đăng nhập | WFX đang đòi mã OTP, mã captcha hoặc đổi mật khẩu, hoặc đang khóa tài khoản 15 phút vì nhập sai nhiều lần. Làm tiếp bước đó ngay trên trình duyệt làm việc (bị khóa thì chờ hết 15 phút), xong rồi bấm `Đăng nhập`. Ứng dụng không tự đăng nhập lại cho tới lúc đó. |
 | Báo đã từ chối tài khoản đang lưu | Ứng dụng ngừng tự thử lại để WFX không khóa tài khoản. Nhập lại mật khẩu đúng rồi bấm lưu. |
 | Báo không mở được trình duyệt làm việc khi đăng nhập | Trình duyệt vừa bị đóng hoặc chưa mở xong, thường ngay lúc tắt máy. Mở lại trình duyệt rồi đăng nhập lại. Mật khẩu đã lưu vẫn giữ nguyên. |
 | Báo mất kết nối mạng khi đăng nhập | Máy không vào được WFX. Kiểm tra mạng rồi thử lại. Mật khẩu đã lưu vẫn giữ nguyên, không cần nhập lại. |

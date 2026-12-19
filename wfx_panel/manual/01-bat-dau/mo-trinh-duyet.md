@@ -46,6 +46,6 @@ trong cửa sổ này như Chrome thông thường.
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Bấm mở nhưng chưa thấy trình duyệt | Chờ vài giây rồi bấm `Kiểm tra lại` trên dải thông báo. |
-| Trình duyệt phản hồi quá chậm | Kiểm tra cửa sổ trình duyệt rồi bấm nút kiểm tra lại ở góc dưới bảng điều khiển. |
+| Không kết nối được trình duyệt làm việc | Mở cửa sổ trình duyệt. Nếu WFX đang hiện hộp thông báo, ví dụ `Login expired`, hãy bấm `OK`, sau đó bấm nút kiểm tra lại ở góc dưới bảng điều khiển. |
 | Chấm trình duyệt đã xanh nhưng chấm phiên WFX chưa xanh | Mở cửa sổ trình duyệt và đăng nhập WFX, sau đó bấm nút kiểm tra lại ở góc dưới. |
 | File tải về bình thường nhưng bấm `Mở file` hoặc `Hiện trong thư mục` trong Chrome không phản ứng, và Chrome không còn hiện cảnh báo tải xuống | Lưu công việc, bấm chuột phải biểu tượng WFX Smart ở khay hệ thống, chọn `Thoát và đóng trình duyệt`, rồi mở lại WFX Smart. Chrome chỉ hết lỗi này sau khi được đóng hẳn và mở lại; các file đã tải trước đó vẫn nằm trong thư mục `Downloads`. |

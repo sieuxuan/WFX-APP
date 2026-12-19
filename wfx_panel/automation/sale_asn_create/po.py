@@ -436,26 +436,144 @@ def _search_po(
         raise
 
 
+# Sau Search, WFX thay cả document của popup (log thật: mọi lượt tìm đều có
+# "popup Add PO vừa tải lại"). Khi tìm ra 0 dòng, document mới không có dòng
+# kết quả nào; trước đây phần phục hồi coi đó là "chưa render", tìm lại từ đầu
+# và lặp tới hết 40 giây rồi báo SALE_ASN_PO_SEARCH_NOT_READY. Chỉ nhận "0 kết
+# quả" khi đúng popup đang giữ PO vừa tìm, không còn lớp loading và trạng thái
+# rỗng đứng yên đủ lâu.
+#
+# WFX lúc chậm trả kết quả sau hơn 8 giây (log 17/12/2026: 7 kết quả tới sau 8,5
+# giây), nên "rỗng" còn phải qua hai chốt: document đã tải xong và không còn
+# request nào của chính popup đang chạy; vòng retry cũng tìm lại một lần rồi mới
+# nhận 0 kết quả.
+PO_EMPTY_RESULTS_SETTLE_SECONDS = 1.5
+
+
+class _PopupRequests:
+    """Request document/xhr/fetch còn đang chạy trong popup Add Order Details.
+
+    Context không có ``on`` (fake trong test, driver lỗi) thì không theo dõi và
+    ``pending`` luôn là False.
+    """
+
+    _EVENTS = ("request", "requestfinished", "requestfailed")
+
+    def __init__(self, context: Any) -> None:
+        self._context = context
+        self._pending: dict[int, Any] = {}
+        self._handlers = (self._on_request, self._on_done, self._on_done)
+        try:
+            for event, handler in zip(self._EVENTS, self._handlers, strict=True):
+                context.on(event, handler)
+        except (AttributeError, PlaywrightError):
+            self.close()
+
+    def _on_request(self, request: Any) -> None:
+        if request.resource_type in {"document", "xhr", "fetch"}:
+            self._pending[id(request)] = request
+
+    def _on_done(self, request: Any) -> None:
+        self._pending.pop(id(request), None)
+
+    def pending(self, frame: Frame) -> bool:
+        for request in list(self._pending.values()):
+            try:
+                if request.frame == frame:
+                    return True
+            except PlaywrightError:
+                # Request điều hướng chưa gắn frame: không phải bằng chứng.
+                continue
+        return False
+
+    def close(self) -> None:
+        for event, handler in zip(self._EVENTS, self._handlers, strict=True):
+            try:
+                self._context.remove_listener(event, handler)
+            except (AttributeError, PlaywrightError, ValueError, KeyError):
+                pass
+        self._pending.clear()
+
+_PO_POPUP_STATE_JS = r"""() => {
+    const popup = document.querySelector('#wfx_GMPOAsnSearch');
+    const input = popup?.querySelector('#txtOCNo');
+    if (!input) return null;
+    const shown = element => {
+        if (!element || !element.isConnected) return false;
+        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return style.display !== 'none'
+            && style.visibility !== 'hidden'
+            && rect.width > 0 && rect.height > 0;
+    };
+    const busy = document.readyState !== 'complete' || [
+        '.blockUI', '.ui-widget-overlay', '.loading',
+        '[id*="loading" i]', '[id*="progress" i]'
+    ].some(selector => [...document.querySelectorAll(selector)].some(shown));
+    return {value: String(input.value || '').trim(), busy};
+}"""
+
+
+def _settled_empty_po_popup(frame: Frame, expected_po: str) -> bool:
+    """Popup của đúng lượt tìm ``expected_po`` đã render xong mà không có dòng."""
+    state = frame.evaluate(_PO_POPUP_STATE_JS)
+    if not state or state.get("busy"):
+        return False
+    if _fold(state.get("value")) != _fold(expected_po):
+        return False
+    table = frame.locator(PO_RESULTS_TABLE_SELECTOR).first
+    if table.count() and table.is_visible():
+        return not list(table.evaluate(_PO_RESULTS_JS) or [])
+    return True
+
+
 def _recover_submitted_po_results(
     context: Any,
     *,
     timeout_s: float,
+    expected_po: str | None = None,
+    requests: _PopupRequests | None = None,
+    max_timeout_s: float | None = None,
 ) -> tuple[Frame, list[dict]] | None:
-    """Nhận bảng kết quả mà WFX đã render sau khi Search đổi document."""
+    """Nhận bảng kết quả mà WFX đã render sau khi Search đổi document.
 
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
+    ``expected_po`` là PO vừa điền khi lượt tìm có tiêu chí PO; chỉ khi đó mới
+    được kết luận 0 kết quả. Popup còn request đang chạy thì chờ tiếp tới
+    ``max_timeout_s`` thay vì để caller bấm Search lại, vì bấm lại là bỏ lượt
+    WFX sắp trả và bắt đầu chờ từ đầu.
+    """
+
+    started = time.monotonic()
+    deadline = started + timeout_s
+    hard_deadline = started + max(timeout_s, max_timeout_s or 0)
+    empty_since: dict[int, float] = {}
+    popup_pending = False
+    while (now := time.monotonic()) < deadline or (popup_pending and now < hard_deadline):
+        seen_empty: set[int] = set()
+        popup_pending = False
         for page in reversed(context.pages):
             for frame in reversed(page.frames):
                 try:
                     table = frame.locator(PO_RESULTS_TABLE_SELECTOR).first
-                    if not table.count() or not table.is_visible():
+                    if table.count() and table.is_visible():
+                        candidates = list(table.evaluate(_PO_RESULTS_JS) or [])
+                        if candidates:
+                            return frame, candidates
+                    if requests is not None and requests.pending(frame):
+                        popup_pending = popup_pending or bool(
+                            frame.locator(f"{PO_POPUP_SELECTOR} #txtOCNo").count()
+                        )
                         continue
-                    candidates = list(table.evaluate(_PO_RESULTS_JS) or [])
-                    if candidates:
-                        return frame, candidates
+                    if expected_po and _settled_empty_po_popup(frame, expected_po):
+                        key = id(frame)
+                        seen_empty.add(key)
+                        first_seen = empty_since.setdefault(key, time.monotonic())
+                        if time.monotonic() - first_seen >= PO_EMPTY_RESULTS_SETTLE_SECONDS:
+                            return frame, []
                 except PlaywrightError:
                     continue
+        # Trạng thái rỗng phải liên tục; một lượt thấy loading/khác PO là đếm lại.
+        empty_since = {key: value for key, value in empty_since.items() if key in seen_empty}
         if context.pages:
             _wait(context.pages[0], 100)
     return None
@@ -483,9 +601,40 @@ def _auto_add_po_with_frame_retry(
 ) -> tuple[bool, list[dict], str, Frame]:
     """Nhận lại popup/kết quả nếu WFX đổi document lúc Search."""
 
+    requests = _PopupRequests(context)
+    try:
+        return _run_po_search_attempts(
+            context,
+            popup_frame,
+            row,
+            log,
+            requests,
+            final=final,
+            search_fields=search_fields,
+        )
+    finally:
+        requests.close()
+
+
+def _run_po_search_attempts(
+    context: Any,
+    popup_frame: Frame,
+    row: dict,
+    log: Callable[[str], None],
+    requests: _PopupRequests,
+    *,
+    final: bool,
+    search_fields: Sequence[str],
+) -> tuple[bool, list[dict], str, Frame]:
     deadline = time.monotonic() + PO_POPUP_RECOVERY_TIMEOUT_SECONDS
     recovered_search: tuple[tuple[str, ...], list[dict]] | None = None
     reported_reload = False
+    # Số tiêu chí dài nhất đã nhận được kết quả. Mỗi lần dài thêm là WFX vẫn
+    # đang trả lời, nên tính lại giờ: trước đây WFX chậm làm kết quả PO + Style
+    # vừa về đã bị bỏ vì hết 40 giây chung. Tối đa bằng số tiêu chí nên vòng lặp
+    # luôn có điểm dừng.
+    furthest = 0
+    empty_once: set[tuple[str, ...]] = set()
     while time.monotonic() < deadline:
         try:
             kwargs: dict[str, Any] = {
@@ -510,10 +659,28 @@ def _auto_add_po_with_frame_retry(
                 recovered = _recover_submitted_po_results(
                     context,
                     timeout_s=min(8, remaining),
+                    max_timeout_s=remaining,
+                    requests=requests,
+                    expected_po=(
+                        str(row.get("po_no") or "").strip()
+                        if "po" in tuple(changed.fields or ())
+                        else None
+                    ),
                 )
+                searched = tuple(changed.fields)
+                if recovered is not None and not recovered[1] and searched not in empty_once:
+                    empty_once.add(searched)
+                    _write_log(
+                        log,
+                        f"[SALE ASN] Dòng {row.get('source_row')}: WFX chưa hiện kết quả PO; tìm lại một lần để xác nhận.",
+                    )
+                    recovered = None
                 if recovered is not None:
                     popup_frame, candidates = recovered
-                    recovered_search = (tuple(changed.fields), candidates)
+                    recovered_search = (searched, candidates)
+                    if len(searched) > furthest:
+                        furthest = len(searched)
+                        deadline = time.monotonic() + PO_POPUP_RECOVERY_TIMEOUT_SECONDS
                     _write_log(
                         log,
                         f"[SALE ASN] Dòng {row.get('source_row')}: đã nhận {len(candidates)} kết quả PO từ frame mới.",

@@ -535,3 +535,23 @@ def test_wait_for_native_download_returns_completed_absolute_path(
     )
 
     assert found == target
+
+
+def test_a_driver_that_exits_before_its_first_message_is_started_again(monkeypatch):
+    factory = FakeFactory()
+    starts: list[int] = []
+
+    class Dying:
+        def start(self):
+            raise AttributeError(
+                "'PlaywrightContextManager' object has no attribute '_playwright'"
+            )
+
+    def make():
+        starts.append(1)
+        return Dying() if len(starts) == 1 else factory
+
+    monkeypatch.setattr(runtime, "_sync_playwright", make)
+
+    assert runtime._start_playwright() is factory.instances[0]
+    assert len(starts) == 2

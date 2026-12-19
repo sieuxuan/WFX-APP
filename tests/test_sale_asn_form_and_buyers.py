@@ -61,6 +61,15 @@ class HostPage:
         self.frames = list(frames)
         self.clock = clock
         self.context = Pages(self)
+        self.dialog_handlers = []
+
+    def on(self, event, handler):
+        assert event == "dialog"
+        self.dialog_handlers.append(handler)
+
+    def remove_listener(self, event, handler):
+        assert event == "dialog"
+        self.dialog_handlers.remove(handler)
 
     def wait_for_timeout(self, milliseconds):
         if self.clock is not None:
@@ -146,7 +155,17 @@ def test_opening_the_form_sets_both_asn_dropdowns_before_reading_the_buyer(
         ),
     )
 
+    waited: list[tuple[str, ...]] = []
+    patch_automation(
+        monkeypatch,
+        form,
+        "_wait_frame_with_selectors",
+        lambda _page, selectors: waited.append(selectors),
+    )
+
     assert form._open_new_form(page, '//*[@id="0005"]/a', print) is frame
+    assert waited == [("#ddlASNType", "#ddlASNAgainst")]
+    assert page.dialog_handlers == []
     assert menu == [("Sale ASN > New", '//*[@id="0005"]/a')]
     assert selects == [
         ("#ddlASNType", "1"),
@@ -700,3 +719,56 @@ def test_an_unexpected_runtime_error_is_reported_as_a_session_problem(
     assert result["code"] == "SALE_ASN_BUYER_SCAN_FAILED"
     assert "DIVISION_LOCKED" in result["message"]
     assert world.driver_stops == 1
+
+
+# --- phiên hết hạn lúc mở New ---------------------------------------------
+
+
+class Alert:
+    def __init__(self, message, kind="alert"):
+        self.message = message
+        self.type = kind
+        self.accepted = 0
+
+    def accept(self):
+        self.accepted += 1
+
+
+def _open_new_with_dialog(monkeypatch, dialog):
+    clock = install_fake_clock(monkeypatch, form)
+    page = HostPage(clock=clock)
+
+    def click_menu(*_args):
+        for handler in list(page.dialog_handlers):
+            handler(dialog)
+
+    def never_ready(*_args):
+        raise PlaywrightTimeoutError("Không tìm thấy frame chứa: #ddlASNType")
+
+    patch_automation(monkeypatch, form, "_click_module_menu_on_page", click_menu)
+    patch_automation(monkeypatch, form, "_wait_frame_with_selectors", never_ready)
+    return page
+
+
+def test_login_expired_while_opening_new_is_reported_as_a_lost_session(monkeypatch):
+    dialog = Alert("Login expired please login again")
+    page = _open_new_with_dialog(monkeypatch, dialog)
+
+    with pytest.raises(RuntimeError, match="^NOT_LOGGED_IN$"):
+        form._open_new_form(page, "//a", print)
+
+    assert dialog.accepted == 1
+    assert page.dialog_handlers == []
+
+
+@pytest.mark.parametrize(
+    "dialog",
+    [Alert("Please select Buyer"), Alert("Login expired?", kind="confirm")],
+)
+def test_other_dialogs_stay_open_for_the_user(monkeypatch, dialog):
+    page = _open_new_with_dialog(monkeypatch, dialog)
+
+    with pytest.raises(PlaywrightTimeoutError):
+        form._open_new_form(page, "//a", print)
+
+    assert dialog.accepted == 0

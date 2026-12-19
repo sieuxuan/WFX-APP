@@ -34,6 +34,7 @@
           "covers": {
             "errors": [
               "CHROME_OPEN_FAILED",
+              "LOGIN_ACTION_REQUIRED",
               "LOGIN_FAILED",
               "LOGIN_TIMEOUT",
               "NETWORK_UNAVAILABLE",

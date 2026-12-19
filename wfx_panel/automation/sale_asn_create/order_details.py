@@ -40,6 +40,7 @@ from wfx_panel.automation.sale_asn_create.line_mapping import (
     _combined_line_owners,
     _line_group,
     _order_style_matches,
+    _selection_row_ids,
     _separate_line_groups,
 )
 from wfx_panel.automation.sale_asn_create.po import (
@@ -246,6 +247,9 @@ def _edit_marked_table_cell(
     raise RuntimeError(f"SALE_ASN_FIELD_VALUE_NOT_CONFIRMED:{actual}")
 
 
+ORDER_CELL_EDIT_ATTEMPTS = 3
+
+
 def _set_order_grid_cell(
     frame: Frame,
     po_no: str,
@@ -258,24 +262,34 @@ def _set_order_grid_cell(
     row_id: str = "",
     exact_text: bool = False,
 ) -> None:
-    marked = frame.evaluate(
-        _MARK_ORDER_GRID_CELL_JS,
-        {
-            "table": ORDER_GRID_SELECTOR,
-            "po_no": po_no,
-            "style_no": style_no,
-            "column_id": column_id,
-            **({"allow_add": True} if allow_add else {}),
-            **({"first_match": True} if first_match else {}),
-            **({"row_id": row_id} if row_id else {}),
-        },
-    )
-    if not marked.get("ok"):
-        reason = marked.get("reason")
-        if reason == "row-ambiguous" and marked.get("count") == 0:
-            reason = "row-not-found"
-        raise RuntimeError(f"SALE_ASN_TABLE_MAPPING_FAILED:{reason}")
-    _edit_marked_table_cell(frame, value, exact_text=exact_text)
+    # Ngay sau OK của PO cuối, WFX có thể vẽ lại bảng và làm mất dấu ô vừa chọn;
+    # ô cũ khi đó chờ hết 3 giây rồi hỏng cả lượt. Tìm lại đúng ô rồi ghi lại cùng
+    # một giá trị là an toàn vì chưa có thao tác Save nào.
+    for attempt in range(1, ORDER_CELL_EDIT_ATTEMPTS + 1):
+        marked = frame.evaluate(
+            _MARK_ORDER_GRID_CELL_JS,
+            {
+                "table": ORDER_GRID_SELECTOR,
+                "po_no": po_no,
+                "style_no": style_no,
+                "column_id": column_id,
+                **({"allow_add": True} if allow_add else {}),
+                **({"first_match": True} if first_match else {}),
+                **({"row_id": row_id} if row_id else {}),
+            },
+        )
+        if not marked.get("ok"):
+            reason = marked.get("reason")
+            if reason == "row-ambiguous" and marked.get("count") == 0:
+                reason = "row-not-found"
+            raise RuntimeError(f"SALE_ASN_TABLE_MAPPING_FAILED:{reason}")
+        try:
+            _edit_marked_table_cell(frame, value, exact_text=exact_text)
+            return
+        except PlaywrightTimeoutError:
+            if attempt == ORDER_CELL_EDIT_ATTEMPTS:
+                raise
+            _wait(frame, 500)
 
 
 def _order_row_identity(row: dict) -> tuple[str, str]:
@@ -602,8 +616,9 @@ def _resolve_separate_order_lines(
         ]
         binding = bindings.get(source_row) or {}
         chosen_ids = {
-            str(candidate.get("selection_value") or "").rpartition("_")[2]
+            row_id
             for candidate in binding.get("candidates", ())
+            for row_id in _selection_row_ids(candidate)
         }
         stored_ids = {str(target["row_id"]) for target in binding.get("targets", ())}
         chosen_quantities = [
@@ -790,17 +805,31 @@ def _fill_order_details(
         # Ghi riêng khi xác định được đích theo Qty của mỗi dòng Excel.
         parts = [source_rows[source_row], *combined_parts[source_row]]
         candidates = [{**item, "dispatched_qty": item.get("qty")} for item in chosen]
+        split_targets: dict[int, list[dict]] = {}
         for part in parts:
             chosen_part = _unique_dispatched_qty_subset(candidates, _decimal_or_none(part.get("qty")))
             if not chosen_part:
-                raise RuntimeError(
-                    f"SALE_ASN_TABLE_MAPPING_FAILED:{_row_label(part)}: "
-                    "không xác định được đích riêng trong Order Details."
-                )
-            targets[part["source_row"]] = chosen_part
+                split_targets = {}
+                break
+            split_targets[part["source_row"]] = chosen_part
             used_ids = {item["row_id"] for item in chosen_part}
             candidates = [item for item in candidates if item["row_id"] not in used_ids]
-        fill_rows.extend(parts)
+        if split_targets:
+            targets.update(split_targets)
+            fill_rows.extend(parts)
+            continue
+        # WFX tách theo shipment line chứ không theo màu (log thật: 3 dòng màu,
+        # 2 dòng WFX): không có cách chia theo Qty. Áp đúng luật của một dòng
+        # file ứng với nhiều dòng WFX: số liệu tổng chỉ ghi vào dòng trên cùng,
+        # không phân bổ, các dòng WFX còn lại giữ nguyên.
+        _write_log(
+            log,
+            f"[SALE ASN] {_row_label(parts[0])}: WFX tách nhóm {len(parts)} dòng "
+            f"thành {len(chosen)} dòng không khớp Qty từng dòng; ghi số liệu tổng "
+            "vào dòng WFX trên cùng.",
+        )
+        targets[source_row] = chosen[:1]
+        fill_rows.append(row)
     columns = ORDER_FIELD_COLUMNS
     if first_container_row := next(
         (row for row in fill_rows if str(row.get("container_seal_no") or "").strip()), None

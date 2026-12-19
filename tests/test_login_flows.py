@@ -1764,3 +1764,205 @@ def test_flow_d3_last_login_time_reaches_the_ui():
     assert "," in signature, (
         f"setSessionStatus chỉ nhận {signature!r} -> last_login_at bị bỏ rơi."
     )
+
+
+# ======================================================================
+# WFX trả lời lượt đăng nhập bằng mã lỗi / bước xác thực thêm
+# ======================================================================
+# Log thật 08–11/12/2026: một tài khoản 14 lần liền LOGIN_TIMEOUT "WFX phản
+# hồi quá chậm" sau đúng 45 giây chờ menu Catalog. Trang wfx_home.aspx báo sai
+# mật khẩu/khóa bằng cách chuyển về ``wfx_home.aspx?<mã>&UserID=…`` rồi alert,
+# và dựng OTP/captcha/đổi mật khẩu ngay trên trang. App không đọc các tín hiệu
+# đó nên coi sai mật khẩu là "chậm" và tự đăng nhập lại mãi.
+
+
+@pytest.mark.parametrize(
+    ("query", "code", "reason"),
+    [
+        ("Error&UserID=userA", "LOGIN_FAILED", "invalid_user"),
+        ("FailedCount^2andAttempts^5&UserID=userA", "LOGIN_FAILED", "wrong_password"),
+        ("UnsuccessfullAttempts&UserID=userA", "LOGIN_ACTION_REQUIRED", "account_locked"),
+        ("PasswordExpired&UserID=userA", "LOGIN_ACTION_REQUIRED", "password_expired"),
+        ("Error=InvalidIP&UserID=userA", "LOGIN_ACTION_REQUIRED", "ip_restricted"),
+        ("MultipleLogin", "SESSION_USER_MISMATCH", "multiple_login"),
+    ],
+)
+def test_login_redirect_codes_are_read_from_wfx_home(query, code, reason):
+    rejection = session._login_redirect_rejection(
+        f"https://wfx.test/wfx_home.aspx?{query}"
+    )
+
+    assert rejection is not None
+    assert (rejection.code, rejection.reason) == (code, reason)
+    # User ID nằm trên URL không bao giờ được lọt vào message.
+    assert "userA" not in rejection.message
+
+
+def test_failed_count_message_reports_the_attempts_left():
+    rejection = session._login_redirect_rejection(
+        "https://wfx.test/wfx_Home.aspx?FailedCount^2andAttempts^5&UserID=x"
+    )
+
+    assert "2" in rejection.message and "5" in rejection.message
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://wfx.test/wfx_Home.aspx",
+        "https://wfx.test/wfx_Home.aspx?SessionExpire",
+        "https://wfx.test/wfx/default.aspx?Error",
+        "https://wfx.test/wfx_home.aspx?action=Unknown",
+    ],
+)
+def test_unknown_or_success_urls_are_not_rejections(url):
+    assert session._login_redirect_rejection(url) is None
+
+
+class _ProbePage:
+    """Trang giả cho ``_await_login_step``: selector nào đang hiện, URL nào."""
+
+    def __init__(self, url="https://wfx.test/wfx_Home.aspx", shown=()):
+        self.url = url
+        self.shown = set(shown)
+        self.probed: list[str] = []
+
+    def locator(self, selector):
+        page = self
+
+        class _First:
+            def wait_for(self, state=None, timeout=None):
+                page.probed.append(selector)
+                if selector not in page.shown:
+                    raise session.PlaywrightTimeoutError("probe")
+
+        return types.SimpleNamespace(first=_First())
+
+    def wait_for_timeout(self, _ms):
+        pass
+
+
+def test_await_login_step_stops_at_the_wfx_error_redirect(monkeypatch):
+    monkeypatch.setattr(session, "_wait", lambda *_a: None)
+    page = _ProbePage(url="https://wfx.test/wfx_home.aspx?Error&UserID=userA")
+
+    with pytest.raises(session.LoginRejected) as caught:
+        session._await_login_step(page, "#menu", "attached", "Chờ menu")
+
+    assert caught.value.code == "LOGIN_FAILED"
+    # Alert của WFX chặn JavaScript trong trang: đọc URL trước, không probe DOM.
+    assert page.probed == []
+
+
+@pytest.mark.parametrize(
+    ("selector", "reason"),
+    [
+        ("#txtMFA", "mfa_required"),
+        ("#txtCaptcha", "captcha_required"),
+        ("#txtCnfrmPassword", "password_change_required"),
+    ],
+)
+def test_await_login_step_reports_extra_wfx_challenges(monkeypatch, selector, reason):
+    monkeypatch.setattr(session, "_wait", lambda *_a: None)
+    page = _ProbePage(shown={selector})
+
+    with pytest.raises(session.LoginRejected) as caught:
+        session._await_login_step(page, "#menu", "attached", "Chờ menu")
+
+    assert caught.value.code == "LOGIN_ACTION_REQUIRED"
+    assert caught.value.reason == reason
+
+
+def test_await_login_step_returns_when_the_target_appears(monkeypatch):
+    monkeypatch.setattr(session, "_wait", lambda *_a: None)
+    page = _ProbePage(shown={"#menu"})
+
+    session._await_login_step(page, "#menu", "attached", "Chờ menu")
+
+
+def test_await_login_step_timeout_names_the_step(monkeypatch):
+    monkeypatch.setattr(session, "_wait", lambda *_a: None)
+    page = _ProbePage()
+
+    with pytest.raises(session.PlaywrightTimeoutError) as caught:
+        session._await_login_step(page, "#menu", "attached", "Chờ menu", timeout_ms=0)
+
+    assert "Chờ menu" in str(caught.value)
+
+
+def test_await_login_step_surfaces_a_closed_browser(monkeypatch):
+    monkeypatch.setattr(session, "_wait", lambda *_a: None)
+
+    class Closed(_ProbePage):
+        def locator(self, selector):
+            def boom(**_k):
+                raise session.PlaywrightError(_CLOSED_MESSAGE)
+
+            return types.SimpleNamespace(first=types.SimpleNamespace(wait_for=boom))
+
+    with pytest.raises(session.PlaywrightError):
+        session._await_login_step(Closed(), "#menu", "attached", "Chờ menu")
+
+
+def test_run_returns_the_wfx_rejection_instead_of_a_timeout(
+    monkeypatch, playwright_stub
+):
+    page = FakePage()
+    _prepare_run(monkeypatch, playwright_stub, page, "login")
+
+    def rejected(*_a, **_k):
+        raise session.LoginRejected("LOGIN_FAILED", "invalid_user", "sai mật khẩu")
+
+    monkeypatch.setattr(session, "login", rejected)
+    lines: list[str] = []
+
+    result = session.run("userA", "secretA", log=lines.append)
+
+    assert result["ok"] is False
+    assert result["code"] == "LOGIN_FAILED"
+    assert result["login_rejection"] == "invalid_user"
+    assert any("invalid_user" in line for line in lines)
+
+
+def test_rejected_manual_login_stops_the_background_relogin(tmp_path):
+    """Lượt đăng nhập lúc mở app bị WFX từ chối thì flow sau không thử lại."""
+    login = FakeLogin(session_alive=True)
+    api, _ = make_api(tmp_path, login, user_id="userA", password="secretA")
+    login.run_results = [
+        {"ok": False, "code": "LOGIN_FAILED", "message": "sai mật khẩu"},
+    ]
+
+    api.login()
+    result = api._run(
+        "open_module",
+        lambda: {"ok": False, "code": "NOT_LOGGED_IN", "message": "hết phiên"},
+    )
+
+    assert result["code"] == "LOGIN_FAILED"
+    assert len([call for call in login.calls if call[0] == "run"]) == 1
+
+
+def test_login_action_required_is_replayed_without_another_attempt(tmp_path):
+    login = FakeLogin(session_alive=True)
+    api, _ = make_api(tmp_path, login, user_id="userA", password="secretA")
+    login.run_results = [
+        {
+            "ok": False,
+            "code": "LOGIN_ACTION_REQUIRED",
+            "message": "WFX đang yêu cầu mã OTP.",
+        },
+    ]
+
+    api.login()
+    result = api._run(
+        "open_module",
+        lambda: {"ok": False, "code": "NOT_LOGGED_IN", "message": "hết phiên"},
+    )
+
+    assert result["code"] == "LOGIN_ACTION_REQUIRED"
+    assert "OTP" in result["message"]
+    assert len([call for call in login.calls if call[0] == "run"]) == 1
+
+    # Người dùng chủ động bấm Đăng nhập lại thì được thử đúng một lần nữa.
+    api.login()
+    assert len([call for call in login.calls if call[0] == "run"]) == 2

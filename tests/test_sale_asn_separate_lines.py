@@ -390,3 +390,72 @@ def test_combined_price_check_uses_original_qty_times_price(wfx_split_by_price):
     assert comparison["status"] == ("ok" if wfx_split_by_price else "system_price_ambiguous")
     assert totals["file_total_qty"] == "438"
     assert totals["file_total_value"] == "10334.68"
+
+
+def test_a_popup_row_joining_two_shipment_lines_keeps_both_order_rows(monkeypatch):
+    """Log thật 11/12/2026 (hai lần, cùng file): ba dòng màu cùng PO + Style
+    được thêm bằng MỘT dòng popup có value ``7740027014_31937|7740027014_31938``.
+    Đọc mỗi phần sau ``_`` cuối làm mất ``31937``; Order Details không tìm được
+    tập dòng có tổng Qty khớp và dừng với SALE_ASN_TABLE_MAPPING_FAILED."""
+    rows = _rows()
+    rows[0].update(qty="74", price="24.26", fob_price="24.26")
+    rows[1].update(qty="364", price="23.46", fob_price="23.46")
+    candidate = {
+        **_candidate("1002", 438, "PSG-RR-26-5000.1"),
+        "selection_value": "77400_1002|77400_1003",
+    }
+    bindings = {}
+    _remember_line_selection(bindings, rows[0], [{**candidate, "_combined_member": 3}])
+
+    order_rows = [
+        # Hai shipment line của dòng popup đã chọn.
+        ("1002", "200"),
+        ("1003", "238"),
+        # Dòng của các màu khác cùng PO + Style, cùng OC: không được ghi đè.
+        ("1004", "238"),
+        ("1005", "200"),
+    ]
+
+    class Frame:
+        def evaluate(self, *_args):
+            return [
+                {
+                    "row_id": row_id,
+                    "po_no": "PO133360",
+                    "style_no": "GMPA14590",
+                    "oc_no": "PSG-RR-26-5000.1",
+                    "qty": qty,
+                }
+                for row_id, qty in order_rows
+            ]
+
+    writes = []
+    monkeypatch.setattr(
+        order_details, "_set_order_grid_cell",
+        lambda _f, _p, _s, col, value, *, row_id, **_k: writes.append((row_id, col, value)),
+    )
+    monkeypatch.setattr(
+        order_details, "_fill_order_cargo_ready_dates", lambda *_a, **_k: None
+    )
+
+    order_details._fill_order_details(Frame(), rows, lambda _m: None, line_bindings=bindings)
+
+    # 74 + 364 không chia được theo hai dòng WFX 200 + 238: số liệu tổng chỉ
+    # vào dòng trên cùng, không phân bổ, không chạm dòng của màu khác.
+    assert ("1002", "colTotalNoOfCartons", "6") in writes
+    assert {row_id for row_id, _col, _value in writes} == {"1002"}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("77400_1001", {"1001"}),
+        ("7740027014_31937|7740027014_31938", {"31937", "31938"}),
+        (" 7740_1 | 7740_2 ", {"1", "2"}),
+        ("", set()),
+    ],
+)
+def test_selection_row_ids_reads_every_joined_shipment_line(value, expected):
+    from wfx_panel.automation.sale_asn_create.line_mapping import _selection_row_ids
+
+    assert _selection_row_ids({"selection_value": value}) == expected

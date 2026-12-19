@@ -42,6 +42,7 @@ from wfx_panel.automation.sale_asn_create.line_mapping import (
     _line_group,
     _remember_line_selection,
     _rows_with_wfx_po,
+    _selection_row_ids,
     _separate_line_groups,
     _used_line_selections,
 )
@@ -104,12 +105,15 @@ def _confirm_pending_add(frame: Any, pending: _POAddUnconfirmed, separate: bool)
     live_rows = frame.evaluate(_READ_ORDER_DETAILS_JS, {
         "table": ORDER_GRID_SELECTOR, "line_details": True,
     })
-    wanted = {
-        str(candidate.get("selection_value") or "").rpartition("_")[2]
-        for candidate in pending.candidates
-    }
+    per_candidate = [_selection_row_ids(candidate) for candidate in pending.candidates]
+    wanted = set().union(*per_candidate)
     present_ids = {str(item["row_id"]) for item in live_rows}
-    if wanted and len(wanted) == len(pending.candidates) and "" not in wanted and wanted <= present_ids:
+    if (
+        per_candidate
+        and all(per_candidate)
+        and sum(len(ids) for ids in per_candidate) == len(wanted)
+        and wanted <= present_ids
+    ):
         return True
     if separate or len(pending.candidates) != 1 or pending.candidates[0].get("_wfx_po_no"):
         return False
