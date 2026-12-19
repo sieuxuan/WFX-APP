@@ -249,6 +249,18 @@ class _PlaywrightLease:
         return None
 
 
+def _start_playwright() -> Playwright:
+    """Khởi động driver, thử lại một lần khi tiến trình driver thoát sớm.
+
+    Khi đó Playwright không báo lỗi riêng mà ném AttributeError ``_playwright``
+    vì driver chưa kịp gửi object gốc.
+    """
+    try:
+        return _sync_playwright().start()
+    except AttributeError:
+        return _sync_playwright().start()
+
+
 class AutomationRuntime:
     def __init__(self) -> None:
         self._queue: queue.Queue[_Task | None] = queue.Queue(maxsize=1)
@@ -461,10 +473,10 @@ class AutomationRuntime:
         # Các helper được gọi độc lập ngoài PanelAPI (CLI/test) vẫn giữ lifecycle
         # cũ. Chỉ worker production dùng connection bền vững.
         if threading.get_ident() != self._thread_id:
-            return _sync_playwright().start()
+            return _start_playwright()
         self.checkpoint()
         if self._playwright is None:
-            self._playwright = _sync_playwright().start()
+            self._playwright = _start_playwright()
         return _PlaywrightLease(self._playwright)
 
     def connect_browser(self, playwright: Any, cdp_url: str) -> Browser:
@@ -505,8 +517,10 @@ class AutomationRuntime:
                 )
             except PlaywrightTimeoutError as error:
                 raise CDPConnectTimeout(
-                    "Trình duyệt làm việc phản hồi quá chậm dù đã thử kết nối lại. "
-                    "Hãy kiểm tra cửa sổ trình duyệt rồi bấm Kiểm tra lại."
+                    # Một alert/confirm đang mở ở bất kỳ tab nào cũng chặn CDP
+                    # attach cho tới khi người dùng bấm, nên nêu nó đầu tiên.
+                    "Chưa kết nối được trình duyệt làm việc. Nếu WFX đang hiện hộp "
+                    "thông báo trên trình duyệt, hãy bấm OK rồi bấm Kiểm tra lại."
                 ) from error
         self._preserve_native_dialogs(browser)
         if in_worker:
@@ -540,10 +554,10 @@ class AutomationRuntime:
                 playwright.stop()
             except Exception:
                 pass
-            return _sync_playwright().start()
+            return _start_playwright()
         self._release_connections()
         self.checkpoint()
-        self._playwright = _sync_playwright().start()
+        self._playwright = _start_playwright()
         return _PlaywrightLease(self._playwright)
 
     def shutdown(self, timeout: float = 3.0) -> None:

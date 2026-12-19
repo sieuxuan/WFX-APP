@@ -1344,7 +1344,7 @@ def test_the_retry_loop_passes_the_searched_po_to_recovery(monkeypatch):
 
     def auto_add(_frame, _row, _log, **kwargs):
         attempts.append(kwargs)
-        if len(attempts) == 1:
+        if len(attempts) <= 2:
             raise _POFrameChanged(fields=("po",), search_submitted=True)
         return False, [], "PO No."
 
@@ -1354,6 +1354,9 @@ def test_the_retry_loop_passes_the_searched_po_to_recovery(monkeypatch):
 
     patch_automation(monkeypatch, po, "_auto_add_po", auto_add)
     patch_automation(monkeypatch, po, "_recover_submitted_po_results", recover)
+    patch_automation(
+        monkeypatch, po, "_frame_with_selector", lambda *_a, **_k: ("page", "popup")
+    )
 
     added, candidates, _reason, frame = po._auto_add_po_with_frame_retry(
         RecoveryContext(),
@@ -1366,4 +1369,99 @@ def test_the_retry_loop_passes_the_searched_po_to_recovery(monkeypatch):
 
     assert (added, candidates, frame) == (False, [], "new-frame")
     assert recovery_calls[0]["expected_po"] == _row()["po_no"]
-    assert attempts[1]["recovered_search"] == (("po",), [])
+    # Lượt rỗng đầu chỉ dẫn tới một lần tìm lại; lượt rỗng thứ hai mới được nhận.
+    assert "recovered_search" not in attempts[1]
+    assert attempts[2]["recovered_search"] == (("po",), [])
+
+
+class EventContext(RecoveryContext):
+    def __init__(self, *pages):
+        super().__init__(*pages)
+        self.handlers = {}
+
+    def on(self, event, handler):
+        self.handlers[event] = handler
+
+    def remove_listener(self, event, handler):
+        assert self.handlers.pop(event) == handler
+
+
+class Request:
+    def __init__(self, frame, resource_type="document"):
+        self.frame = frame
+        self.resource_type = resource_type
+
+
+class SlowPopupFrame(EmptyPopupFrame):
+    """Popup rỗng tới khi WFX trả kết quả ở giây thứ ``ready_at``."""
+
+    def __init__(self, clock, ready_at, rows):
+        super().__init__()
+        self.clock, self.ready_at, self.rows = clock, ready_at, rows
+
+    def locator(self, selector):
+        if selector != PO_RESULTS_TABLE_SELECTOR:
+            return Node()
+        ready = self.clock.monotonic() >= self.ready_at
+        return Node(evaluate_result=self.rows if ready else [])
+
+
+def test_recovery_waits_for_a_slow_popup_request_instead_of_searching_again(monkeypatch):
+    clock = install_fake_clock(monkeypatch, po)
+    rows = [{"po_no": "PO133373"}]
+    frame = SlowPopupFrame(clock, clock.monotonic() + 15, rows)
+    context = EventContext(RecoveryPage(frame, clock=clock))
+    requests = po._PopupRequests(context)
+    context.handlers["request"](Request(frame))
+
+    assert po._recover_submitted_po_results(
+        context,
+        timeout_s=8,
+        max_timeout_s=40,
+        expected_po="PO133372",
+        requests=requests,
+    ) == (frame, rows)
+    requests.close()
+    assert context.handlers == {}
+
+
+def test_popup_requests_only_count_the_popups_own_unfinished_traffic():
+    context = EventContext()
+    requests = po._PopupRequests(context)
+    other, image, postback = Request("other"), Request("popup", "image"), Request("popup")
+    for request in (other, image):
+        context.handlers["request"](request)
+    assert requests.pending("popup") is False
+
+    context.handlers["request"](postback)
+    assert requests.pending("popup") is True
+    context.handlers["requestfinished"](postback)
+    assert requests.pending("popup") is False
+
+
+def test_a_late_style_result_is_used_even_after_the_first_forty_seconds(monkeypatch):
+    clock = install_fake_clock(monkeypatch, po)
+    attempts: list[dict] = []
+    rows = [{"po_no": "779"}]
+
+    def auto_add(_frame, _row, _log, **kwargs):
+        attempts.append(kwargs)
+        if len(attempts) <= 2:
+            fields = ("po",) if len(attempts) == 1 else ("po", "style")
+            raise _POFrameChanged(fields=fields, search_submitted=True)
+        return True, rows, "PO No. + Style"
+
+    def recover(_context, **_kwargs):
+        clock.advance(25)
+        return "frame", rows
+
+    patch_automation(monkeypatch, po, "_auto_add_po", auto_add)
+    patch_automation(monkeypatch, po, "_recover_submitted_po_results", recover)
+
+    added, *_rest = po._auto_add_po_with_frame_retry(
+        RecoveryContext(), "old", _row(), lambda _line: None,
+        final=False, search_fields=("po", "style"),
+    )
+
+    assert added is True
+    assert attempts[2]["recovered_search"] == (("po", "style"), rows)

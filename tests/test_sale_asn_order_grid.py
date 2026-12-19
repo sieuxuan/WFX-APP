@@ -238,6 +238,37 @@ def test_a_row_the_grid_does_not_contain_is_named_not_edited_blindly(
         )
 
 
+def test_a_cell_lost_to_a_grid_redraw_is_marked_and_edited_again(monkeypatch):
+    clock = install_fake_clock(monkeypatch, order_details)
+    frame = GridFrame({}, clock=clock, mark={"ok": True})
+    edits: list[str] = []
+
+    def edit(_frame, value, **_kwargs):
+        edits.append(value)
+        if len(edits) < 3:
+            raise PlaywrightTimeoutError("scroll_into_view_if_needed")
+
+    patch_automation(monkeypatch, order_details, "_edit_marked_table_cell", edit)
+    order_details._set_order_grid_cell(frame, "779", "M", "colTotalVolume", "1.2")
+
+    assert edits == ["1.2"] * 3
+    assert len(frame.marks) == 3
+
+
+def test_a_cell_that_never_settles_still_reports_the_timeout(monkeypatch):
+    clock = install_fake_clock(monkeypatch, order_details)
+    frame = GridFrame({}, clock=clock, mark={"ok": True})
+
+    def edit(*_args, **_kwargs):
+        raise PlaywrightTimeoutError("scroll_into_view_if_needed")
+
+    patch_automation(monkeypatch, order_details, "_edit_marked_table_cell", edit)
+    with pytest.raises(PlaywrightTimeoutError):
+        order_details._set_order_grid_cell(frame, "779", "M", "colTotalVolume", "1.2")
+
+    assert len(frame.marks) == order_details.ORDER_CELL_EDIT_ATTEMPTS
+
+
 # --- so khớp Style ------------------------------------------------------
 
 

@@ -15,6 +15,7 @@ from wfx_panel.automation._common import (
     PlaywrightTimeoutError,
     _ensure_select_value,
     _wait,
+    _wait_frame_with_selectors,
     _write_log,
     time,
 )
@@ -134,8 +135,42 @@ def _frame_with_selector(context: Any, selector: str, timeout_s: float = 20) -> 
     raise PlaywrightTimeoutError(f"Không tìm thấy vùng Sale ASN: {selector}")
 
 
+_LOGIN_EXPIRED_ALERT = "login expired"
+
+
 def _open_new_form(page: Page, xpath: str, log: Callable[[str], None]) -> Frame:
+    """Mở Sale ASN New; phiên hết hạn giữa chừng phải báo đúng NOT_LOGGED_IN.
+
+    WFX chỉ báo hết phiên bằng alert ``Login expired please login again`` sau cú
+    click menu này. Đóng đúng alert đó (chỉ có nút OK, chưa ghi gì) rồi trả
+    NOT_LOGGED_IN để engine đăng nhập lại và chạy lại cả flow một lần.
+    """
+    expired = False
+
+    def on_dialog(dialog: Any) -> None:
+        nonlocal expired
+        if dialog.type == "alert" and _LOGIN_EXPIRED_ALERT in str(dialog.message or "").casefold():
+            expired = True
+            try:
+                dialog.accept()
+            except PlaywrightError:
+                pass
+
+    page.on("dialog", on_dialog)
+    try:
+        return _open_new_form_unguarded(page, xpath, log)
+    except PlaywrightError as error:
+        if expired:
+            raise RuntimeError("NOT_LOGGED_IN") from error
+        raise
+    finally:
+        page.remove_listener("dialog", on_dialog)
+
+
+def _open_new_form_unguarded(page: Page, xpath: str, log: Callable[[str], None]) -> Frame:
     _click_module_menu_on_page(page, "Sale ASN > New", xpath, log)
+    # _ensure_select_value chỉ chờ frame 3 giây; WFX chậm cần chờ đủ như nút New.
+    _wait_frame_with_selectors(page, ("#ddlASNType", "#ddlASNAgainst"))
     _ensure_select_value(page, "#ddlASNType", "1", "ASN Type", log)
     _ensure_select_value(page, "#ddlASNAgainst", "BuyerOrderDispatch", "ASN Against", log)
     _page, frame = _frame_with_selector(page.context, "#Cell_Buyer")

@@ -124,7 +124,11 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
 - Khi kết nối CDP timeout, runtime thử kết nối lại đúng một lần với trình
   duyệt đang mở. Hết cả hai lượt thì kiểm tra phiên và đăng nhập trả
   `CDP_CONNECT_TIMEOUT`, giữ trạng thái đã xác nhận để heartbeat vẫn chạy
-  ở chu kỳ tiếp theo và bỏ qua chụp ảnh cần kết nối lại.
+  ở chu kỳ tiếp theo và bỏ qua chụp ảnh cần kết nối lại. Đo thật 19/12/2026:
+  một alert/confirm đang mở ở bất kỳ tab nào chặn `connect_over_cdp` tới khi
+  người dùng bấm, nên câu lỗi phải nhắc bấm OK trên hộp thông báo WFX.
+  Driver Playwright thoát sớm lúc khởi động (`AttributeError _playwright`) được
+  khởi động lại đúng một lần.
 - Nếu một flow do user kích hoạt phát hiện `CHROME_CLOSED`, app phải tự mở lại
   trình duyệt làm việc, đăng nhập bằng credential đã lưu và retry toàn bộ flow
   đúng một lần. Heartbeat nền không tự mở lại Chrome khi user chủ động đóng.
@@ -1024,7 +1028,13 @@ Các workflow riêng hiện có:
   scroll hoặc Chrome không ở foreground. Mọi lượt Search đều làm popup thay
   document; phần phục hồi nhận "0 kết quả" khi popup mới giữ đúng PO vừa tìm
   trong `#txtOCNo`, không còn loading và rỗng liên tục 1,5 giây, thay vì tìm
-  lại tới hết 40 giây rồi báo `SALE_ASN_PO_SEARCH_NOT_READY`.
+  lại tới hết 40 giây rồi báo `SALE_ASN_PO_SEARCH_NOT_READY`. "Rỗng" chỉ được
+  nhận khi document đã `complete`, popup không còn request document/xhr/fetch
+  đang chạy (còn thì chờ tiếp, không bấm Search lại) và lượt tìm lại lần hai
+  cùng bộ tiêu chí vẫn rỗng. Mỗi lần nhận được kết quả của bộ tiêu chí dài hơn
+  thì tính lại 40 giây. Menu New gặp alert `Login expired` thì app đóng đúng
+  alert đó và trả `NOT_LOGGED_IN` để đăng nhập lại rồi chạy lại cả flow. Ô Order
+  Details hết giờ vì WFX vẽ lại bảng thì đánh dấu lại đúng ô, tối đa 3 lượt.
   Nếu WFX tự đóng popup giữa hai PO,
   automation phải xác nhận các dòng vừa thêm trong Order Details, mở lại Add
   Order Details và tiếp tục đúng dòng kế, không thêm lại dòng đã có. Không click

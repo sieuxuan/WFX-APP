@@ -247,6 +247,9 @@ def _edit_marked_table_cell(
     raise RuntimeError(f"SALE_ASN_FIELD_VALUE_NOT_CONFIRMED:{actual}")
 
 
+ORDER_CELL_EDIT_ATTEMPTS = 3
+
+
 def _set_order_grid_cell(
     frame: Frame,
     po_no: str,
@@ -259,24 +262,34 @@ def _set_order_grid_cell(
     row_id: str = "",
     exact_text: bool = False,
 ) -> None:
-    marked = frame.evaluate(
-        _MARK_ORDER_GRID_CELL_JS,
-        {
-            "table": ORDER_GRID_SELECTOR,
-            "po_no": po_no,
-            "style_no": style_no,
-            "column_id": column_id,
-            **({"allow_add": True} if allow_add else {}),
-            **({"first_match": True} if first_match else {}),
-            **({"row_id": row_id} if row_id else {}),
-        },
-    )
-    if not marked.get("ok"):
-        reason = marked.get("reason")
-        if reason == "row-ambiguous" and marked.get("count") == 0:
-            reason = "row-not-found"
-        raise RuntimeError(f"SALE_ASN_TABLE_MAPPING_FAILED:{reason}")
-    _edit_marked_table_cell(frame, value, exact_text=exact_text)
+    # Ngay sau OK của PO cuối, WFX có thể vẽ lại bảng và làm mất dấu ô vừa chọn;
+    # ô cũ khi đó chờ hết 3 giây rồi hỏng cả lượt. Tìm lại đúng ô rồi ghi lại cùng
+    # một giá trị là an toàn vì chưa có thao tác Save nào.
+    for attempt in range(1, ORDER_CELL_EDIT_ATTEMPTS + 1):
+        marked = frame.evaluate(
+            _MARK_ORDER_GRID_CELL_JS,
+            {
+                "table": ORDER_GRID_SELECTOR,
+                "po_no": po_no,
+                "style_no": style_no,
+                "column_id": column_id,
+                **({"allow_add": True} if allow_add else {}),
+                **({"first_match": True} if first_match else {}),
+                **({"row_id": row_id} if row_id else {}),
+            },
+        )
+        if not marked.get("ok"):
+            reason = marked.get("reason")
+            if reason == "row-ambiguous" and marked.get("count") == 0:
+                reason = "row-not-found"
+            raise RuntimeError(f"SALE_ASN_TABLE_MAPPING_FAILED:{reason}")
+        try:
+            _edit_marked_table_cell(frame, value, exact_text=exact_text)
+            return
+        except PlaywrightTimeoutError:
+            if attempt == ORDER_CELL_EDIT_ATTEMPTS:
+                raise
+            _wait(frame, 500)
 
 
 def _order_row_identity(row: dict) -> tuple[str, str]:
