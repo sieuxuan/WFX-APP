@@ -96,12 +96,23 @@ def working_chrome(tmp_path, monkeypatch):
         thread.join(timeout=5)
 
 
+def _started_page(browser, origin):
+    """Return Chrome's first tab once its command-line URL has loaded.
+
+    CDP answers before that navigation commits. Acting earlier lets the late
+    commit interrupt ``goto`` or destroy the context ``evaluate`` runs in.
+    """
+    page = browser.contexts[0].pages[0]
+    page.wait_for_url(origin + "/")
+    return page
+
+
 def test_native_popup_dialogs_and_downloads_survive_automation(working_chrome):
     origin, cdp_url, downloads = working_chrome
     engine = runtime.AutomationRuntime()
     with sync_playwright() as pw:
         browser = engine.connect_browser(pw, cdp_url)
-        page = browser.contexts[0].pages[0]
+        page = _started_page(browser, origin)
         with page.context.expect_page() as opened:
             page.goto(origin + "/popup")
         popup = opened.value
@@ -161,7 +172,7 @@ def test_native_popup_dialogs_and_downloads_survive_automation(working_chrome):
 
 
 def test_reconnecting_does_not_close_an_existing_user_alert(working_chrome):
-    _origin, cdp_url, _downloads = working_chrome
+    origin, cdp_url, _downloads = working_chrome
     errors = []
 
     def reconnect():
@@ -174,7 +185,7 @@ def test_reconnecting_does_not_close_an_existing_user_alert(working_chrome):
 
     with sync_playwright() as pw:
         browser = runtime.AutomationRuntime().connect_browser(pw, cdp_url)
-        page = browser.contexts[0].pages[0]
+        page = _started_page(browser, origin)
         session = page.context.new_cdp_session(page)
         closed = []
         session.send("Page.enable")
