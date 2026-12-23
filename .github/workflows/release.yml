@@ -60,7 +60,10 @@ jobs:
       - name: Run tests
         run: |
           python -m ruff check .
-          python -m pip_audit -r requirements.txt
+          # CVE-2026-137940 (Pillow ImageMath chia INT32_MIN cho -1) chưa có bản
+          # vá tính đến 23/12/2026. App không gọi ImageMath và chỉ mở icon của
+          # chính nó. Gỡ --ignore-vuln này khi nâng Pillow lên bản đã vá.
+          python -m pip_audit -r requirements.txt --ignore-vuln CVE-2026-137940
           python -m pytest -q
 
       - name: Prepare Windows signing identity
