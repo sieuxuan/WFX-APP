@@ -248,6 +248,83 @@ def open_module_new(
             playwright.stop()
 
 
+# URL thật là `WFXSR.aspx?SampleStage=Sampling&GUID=…`, không có `Action=New`.
+_SAMPLE_FORM_READY_JS = """() => document.readyState === 'complete'
+    && !window.__wfxPreviousSampleForm
+    && Boolean(document.getElementById('txtArticleCode'))
+    && typeof objsectionSR !== 'undefined'
+    && Boolean(objsectionSR.data?.JsonData?.length)"""
+
+
+def _sample_form_frames(page: Page) -> list[Any]:
+    """Frame form Sample Order trống.
+
+    Loại form của Sample đã có (`SRMainID`) và trang tạm `Action=New`: WFX hiện
+    trang tạm này khoảng 2 giây rồi mới chuyển sang form thật.
+    """
+    return [
+        frame for frame in page.frames
+        if "wfxsr.aspx" in (url := str(frame.url or "").casefold())
+        and "srmainid=" not in url and "action=new" not in url
+    ]
+
+
+# Catalog và GDN Search nằm luôn trong document BaseSetting nên URL không đổi;
+# chỉ trang chuyển tiếp mới có một script riêng mở lại trang vừa dùng.
+_DIVISION_PAGE_LEAVING_JS = r"""() => document.readyState === 'loading'
+    || [...document.scripts].some(script => !script.src
+        && /^\s*window\.location\.href\s*=/.test(script.textContent))"""
+
+
+def _division_page_leaving(page: Page) -> bool:
+    for frame in page.frames:
+        if "wfx_basesetting.aspx" not in str(frame.url or "").casefold():
+            continue
+        try:
+            if frame.evaluate(_DIVISION_PAGE_LEAVING_JS):
+                return True
+        except PlaywrightError:
+            return True  # Document đang được thay.
+    return False
+
+
+def _wait_division_page_left(page: Page, timeout_s: float = 10) -> None:
+    """Chờ WFX mở lại xong trang vừa dùng sau khi đổi Division.
+
+    Bấm New trong lúc đó thì form cũ được mở lại sẽ bị nhận nhầm là form mới.
+    """
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline and _division_page_leaving(page):
+        _wait(page, 150)
+
+
+def _open_sample_form(
+    page: Page,
+    xpath: str,
+    log: Callable[[str], None],
+    timeout_s: float = 30,
+) -> Any:
+    """Mở form New Sample trống và trả frame của nó."""
+    _wait_division_page_left(page)
+    for frame in _sample_form_frames(page):
+        try:
+            # Form cũ còn đó cho tới khi menu tải trang mới.
+            frame.evaluate("() => { window.__wfxPreviousSampleForm = true; }")
+        except PlaywrightError:
+            continue
+    _click_module_menu_on_page(page, "Sample > New", xpath, log)
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        for frame in _sample_form_frames(page):
+            try:
+                if frame.evaluate(_SAMPLE_FORM_READY_JS):
+                    return frame
+            except PlaywrightError:
+                continue
+        _wait(page, 200)
+    raise PlaywrightTimeoutError("WFX chưa xác nhận màn New Sample Order.")
+
+
 def open_sample_new(
     xpath: str,
     log: Callable[[str], None] = print,
@@ -256,21 +333,8 @@ def open_sample_new(
     try:
         playwright = sync_playwright().start()
         _browser, page = _active_wfx_page(playwright, log)
-        _click_module_menu_on_page(page, "Sample > New", xpath, log)
-        deadline = time.monotonic() + 25
-        while time.monotonic() < deadline:
-            for frame in page.frames:
-                url = str(frame.url or "").casefold()
-                if "wfxsr.aspx" in url and "action=new" in url:
-                    return _result(
-                        True,
-                        "SAMPLE_NEW_READY",
-                        "Đã mở New Sample Order.",
-                    )
-            _wait(page, 200)
-        raise PlaywrightTimeoutError(
-            "WFX chưa xác nhận màn New Sample Order."
-        )
+        _open_sample_form(page, xpath, log)
+        return _result(True, "SAMPLE_NEW_READY", "Đã mở New Sample Order.")
     except PlaywrightTimeoutError as exc:
         message = f"Sample New chưa sẵn sàng: {_first_line(exc)}"
         _write_log(log, message)

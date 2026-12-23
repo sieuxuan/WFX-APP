@@ -9,6 +9,7 @@ const INPUT_VALIDATION_GROUPS = {
     ".sample-no-query", ".sample-style-query",
     ".sample-created-by-query", ".sample-buyer-query",
   ],
+  "sample-bulk": [".sample-bulk-buyer", ".sample-bulk-style"],
   "sale-asn": [".sale-asn-query"],
   rmpo: [".rmpo-order-query", ".rmpo-supplier-query"],
   "grn-create": [".grn-rmpo-query"],
@@ -39,6 +40,7 @@ const INPUT_VALIDATION_GROUPS = {
 const INPUT_ENTER_ACTIONS = {
   oc: "oc-search",
   sample: "sample-search",
+  "sample-bulk": "sample-bulk-prefill",
   "sale-asn": "sale-asn-search",
   rmpo: "rmpo-search",
   "grn-search": "grn-search",

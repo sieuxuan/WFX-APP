@@ -58,6 +58,12 @@ const moduleActions = {
   "gdn-cancel-run": submitGdnCancel,
   "sample-list": () => selectedModule && runSelectedModuleAction("open_module", selectedModule.id),
   "sample-new": () => runSelectedModuleAction("open_sample_new"),
+  "sample-bulk-prefill": () => downloadSampleForm(true),
+  "sample-bulk-template": () => downloadSampleForm(false),
+  "sample-bulk-import": importSampleOrders,
+  "sample-bulk-run": runSampleBulk,
+  "sample-bulk-skip": skipSampleOrder,
+  "sample-bulk-close": closeSampleBulk,
   "sample-search": () => {
     hideSampleFileResults();
     return runSelectedModuleAction(

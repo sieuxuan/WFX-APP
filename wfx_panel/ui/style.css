@@ -1328,7 +1328,8 @@ body.compact-mode .compact-launcher .compact-mark {
     .catalog-style-file-actions button,
     .catalog-style-refresh,
     .catalog-style-prepare,
-    [data-style-action="skip-row"] {
+    [data-style-action="skip-row"],
+    .sample-bulk-skip {
       min-height: 34px;
       padding: 6px 9px;
       color: var(--text-2);
@@ -1909,6 +1910,10 @@ body.compact-mode .compact-launcher .compact-mark {
     .grn-done { border-color: var(--good); background: var(--surface-2); }
     .grn-search-block { padding-top: 12px; }
     .sale-asn-toolbar { display: grid; grid-template-columns: minmax(0,1fr) 34px; align-items: center; gap: 7px; margin-bottom: 3px; }
+    .sample-pane { display: grid; gap: 10px; }
+    .sample-pane[hidden] { display: none; }
+    .sample-bulk-setup { display: grid; gap: 7px; margin-top: 10px; }
+    .sample-bulk-division { color: var(--accent-strong); }
     .sale-asn-view-tabs { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .sale-asn-list-button { display: grid; place-items: center; }
     .sale-asn-icon-button svg {

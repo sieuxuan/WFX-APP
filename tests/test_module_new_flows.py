@@ -152,8 +152,23 @@ def _wire_sample(monkeypatch, clock, frames, *, chrome_ready=True):
     return world, page
 
 
-def test_sample_new_needs_the_exact_new_url(clock, monkeypatch):
-    frame = _frame(clock, url="https://wfx.test/WFXSR.aspx?Action=New")
+def _sample_frame(clock, url):
+    """Form Sample đã tải xong; ``URL`` thật không có ``Action=New``."""
+    return MiniFrame(
+        Element("body"),
+        url=url,
+        clock=clock,
+        scripts={
+            "__wfxPreviousSampleForm = true": None,
+            "objsectionSR.data?.JsonData?.length": True,
+        },
+    )
+
+
+def test_sample_new_accepts_the_url_wfx_really_opens(clock, monkeypatch):
+    frame = _sample_frame(
+        clock, "https://wfx.test/WFXBase4.0/WFXSR.aspx?SampleStage=Sampling&GUID=g"
+    )
     _wire_sample(monkeypatch, clock, [frame])
 
     assert creation.open_sample_new('//*[@id="x"]/a', _quiet())["code"] == (
@@ -164,14 +179,15 @@ def test_sample_new_needs_the_exact_new_url(clock, monkeypatch):
 @pytest.mark.parametrize(
     "url",
     [
-        "https://wfx.test/WFXSR.aspx?Action=Edit",
+        "https://wfx.test/WFXBase4.0/WFXSR.aspx?SRMainID=5&GUID=g",
         "https://wfx.test/WFXSRList.aspx?Action=New",
+        "https://wfx.test/WFXBase4.0/WFXSR.aspx?SampleStage=Sampling&Action=New",
     ],
 )
 def test_sample_new_refuses_a_url_that_is_not_the_new_screen(
     clock, monkeypatch, url
 ):
-    frame = _frame(clock, url=url)
+    frame = _sample_frame(clock, url)
     _wire_sample(monkeypatch, clock, [frame])
 
     assert creation.open_sample_new('//*[@id="x"]/a', _quiet())["code"] == (

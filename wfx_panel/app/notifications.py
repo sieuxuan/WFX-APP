@@ -55,7 +55,15 @@ class NotificationController:
             return False
         # Style có danh sách tương tác trong panel. Khi mở WFX chỉ ngắt người
         # dùng bằng toast nếu lượt chuẩn bị cần xử lý lỗi.
-        if method in {"review_catalog_style_import", "scan_catalog_style_options"}:
+        if method in {
+            "review_catalog_style_import", "scan_catalog_style_options",
+            "review_sample_import",
+        }:
+            return False
+        # Lượt tự lưu nháp chỉ báo khi có Sample cần xử lý hoặc đã xong hết.
+        if method == "prepare_sample_order" and (
+            result.get("more_to_run") or result.get("code") == "ACTION_CANCELLED"
+        ):
             return False
         if method == "prepare_catalog_style_row" and (
             result.get("ok") or result.get("code") == "ACTION_CANCELLED"

@@ -12,6 +12,7 @@ Order mới.
 5. Nếu cần kiểm tra file, bấm `Xem file đính kèm` để dùng
    đúng bộ điều kiện đó.
 6. Bấm `New` nếu bạn muốn mở màn hình tạo Sample Order mới.
+   Cần tạo nhiều Sample cùng lúc thì dùng thẻ `Tạo hàng loạt`.
 
 ## Mẹo
 

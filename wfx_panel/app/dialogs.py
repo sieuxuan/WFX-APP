@@ -27,6 +27,7 @@ from wfx_panel.stores import article_library
 from wfx_panel.workbooks.expense_invoice import save_template as save_expense_template
 from wfx_panel.workbooks.oc import write_oc_input_template
 from wfx_panel.workbooks.sale_asn import write_sale_asn_template
+from wfx_panel.workbooks.sample import write_sample_template
 from wfx_panel.workbooks.style import write_style_template
 
 
@@ -715,6 +716,100 @@ class FileDialogController:
             ),
             "file_path": str(target),
             "file_name": target.name,
+        }
+
+    def choose_sample_import_file(self) -> dict:
+        """Chọn workbook Tạo Sample hàng loạt."""
+        app = self._app
+        if app.window is None:
+            return {
+                "ok": False,
+                "code": "SAMPLE_FILE_DIALOG_UNAVAILABLE",
+                "message": "Cửa sổ chọn file chưa sẵn sàng.",
+            }
+        try:
+            selected = app.window.create_file_dialog(
+                webview.OPEN_DIALOG,
+                allow_multiple=False,
+                file_types=("Excel workbook (*.xlsx)",),
+            )
+            target = _dialog_selected_path(selected) if selected else None
+        except Exception as error:
+            return {
+                "ok": False,
+                "code": "SAMPLE_FILE_DIALOG_FAILED",
+                "message": f"Không chọn được file Tạo Sample: {error}",
+            }
+        if target is None:
+            return {
+                "ok": False,
+                "code": "SAMPLE_FILE_DIALOG_CANCELLED",
+                "message": "Đã hủy chọn file Tạo Sample.",
+            }
+        return {
+            "ok": True,
+            "code": "SAMPLE_FILE_SELECTED",
+            "message": f"Đã chọn {target.name}.",
+            "file_path": str(target),
+            "file_name": target.name,
+        }
+
+    def download_sample_template(self, buyer: str = "", style: str = "") -> dict:
+        """Lưu form Tạo Sample; có Buyer/Style thì điền sẵn từ Sample cũ."""
+        app = self._app
+        if app.window is None:
+            return {
+                "ok": False,
+                "code": "SAMPLE_FILE_DIALOG_UNAVAILABLE",
+                "message": "Cửa sổ lưu file chưa sẵn sàng.",
+            }
+        # Hỏi nơi lưu trước, vì đọc Sample cũ phải chờ WFX.
+        try:
+            selected = app.window.create_file_dialog(
+                webview.SAVE_DIALOG,
+                allow_multiple=False,
+                save_filename="WFX-Smart-Tao-Sample.xlsx",
+                file_types=("Excel workbook (*.xlsx)",),
+            )
+            target = _dialog_selected_path(selected) if selected else None
+        except Exception as error:
+            return {
+                "ok": False,
+                "code": "SAMPLE_FILE_DIALOG_FAILED",
+                "message": f"Không mở được cửa sổ lưu file: {error}",
+            }
+        if target is None:
+            return {
+                "ok": False,
+                "code": "SAMPLE_FILE_DIALOG_CANCELLED",
+                "message": "Đã hủy tải form Tạo Sample.",
+            }
+        rows: list[dict] = []
+        message = "Đã tạo form trống"
+        if str(buyer or "").strip() or str(style or "").strip():
+            # Sample List chỉ lọc xong khi tab WFX đang hiển thị.
+            app.focus_automation_browser()
+            scanned = app.api.scan_sample_orders(buyer, style)
+            if not scanned.get("ok"):
+                return scanned
+            rows = app.api._sample_import.take_old_rows()
+            message = f"{scanned.get('message') or ''} Đã tạo form".strip()
+        try:
+            target = write_sample_template(target, rows)
+            self._handle_downloaded_excel(target)
+        except Exception as error:
+            return {
+                "ok": False,
+                "code": "SAMPLE_TEMPLATE_EXPORT_FAILED",
+                "message": f"Không tạo được form Tạo Sample: {error}",
+            }
+        return {
+            "ok": True,
+            "code": "SAMPLE_TEMPLATE_EXPORTED",
+            "message": f"{message} {target.name}.",
+            "file_path": str(target),
+            "file_name": target.name,
+            "row_count": len(rows),
         }
 
     def _style_copy_article_names(self) -> list[str]:

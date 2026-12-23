@@ -8,7 +8,9 @@ function handleResult(result, method = result?.method) {
   const cancelled = result.code === "ACTION_CANCELLED";
   const styleResultInPanel = result.code === "STYLE_IMPORT_REVIEW_READY"
     || method === "scan_catalog_style_options"
-    || (method === "prepare_catalog_style_row" && catalogStyleReview);
+    || (method === "prepare_catalog_style_row" && catalogStyleReview)
+    || result.code === "SAMPLE_IMPORT_REVIEW_READY"
+    || (method === "prepare_sample_order" && sampleBulk);
   if (styleResultInPanel) {
     setStatus("neutral", "");
   } else {

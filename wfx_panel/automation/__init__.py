@@ -55,6 +55,10 @@ from wfx_panel.automation.browser import (  # noqa: F401
     detect_browser,
     start_chrome,
 )
+from wfx_panel.automation.bulk_sample import (  # noqa: F401
+    prepare_sample_order,
+    scan_sample_orders,
+)
 from wfx_panel.automation.bulk_style import (  # noqa: F401
     prepare_catalog_style_row,
     scan_catalog_style_options,
@@ -313,6 +317,8 @@ __all__ = [
     'extract_catalog_articles',
     'probe_catalog_data_source',
     'prepare_catalog_style_row',
+    'prepare_sample_order',
+    'scan_sample_orders',
     'prepare_grn_receipt',
     'scan_catalog_style_options',
     'prepare_sale_asn_documents',

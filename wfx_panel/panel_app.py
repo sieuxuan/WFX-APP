@@ -289,6 +289,12 @@ class PanelApp:
     def choose_style_import_file(self) -> dict:
         return self._dialogs.choose_style_import_file()
 
+    def choose_sample_import_file(self) -> dict:
+        return self._dialogs.choose_sample_import_file()
+
+    def download_sample_template(self, buyer: str='', style: str='') -> dict:
+        return self._dialogs.download_sample_template(buyer, style)
+
     def download_style_template(self, group_id: str='') -> dict:
         return self._dialogs.download_style_template(group_id)
 
@@ -727,6 +733,8 @@ class PanelApp:
         self.api.choose_sale_asn_import_file = self.choose_sale_asn_import_file  # type: ignore[attr-defined]
         self.api.choose_style_import_file = self.choose_style_import_file  # type: ignore[attr-defined]
         self.api.download_style_template = self.download_style_template  # type: ignore[attr-defined]
+        self.api.choose_sample_import_file = self.choose_sample_import_file  # type: ignore[attr-defined]
+        self.api.download_sample_template = self.download_sample_template  # type: ignore[attr-defined]
         self.api.download_oc_template = self.download_oc_template  # type: ignore[attr-defined]
         self.api.download_expense_template = self.download_expense_template  # type: ignore[attr-defined]
         self.api.export_expense_format = self.export_expense_format  # type: ignore[attr-defined]
