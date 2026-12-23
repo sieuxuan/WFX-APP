@@ -19,6 +19,7 @@ from wfx_panel.automation._common import (
     _write_log,
     time,
 )
+from wfx_panel.automation.browser import _close_alert, _is_login_expired_alert
 from wfx_panel.automation.modules import _click_module_menu_on_page
 from wfx_panel.automation.sale_asn_create.values import (
     _best_dropdown_label,
@@ -135,9 +136,6 @@ def _frame_with_selector(context: Any, selector: str, timeout_s: float = 20) -> 
     raise PlaywrightTimeoutError(f"Không tìm thấy vùng Sale ASN: {selector}")
 
 
-_LOGIN_EXPIRED_ALERT = "login expired"
-
-
 def _open_new_form(page: Page, xpath: str, log: Callable[[str], None]) -> Frame:
     """Mở Sale ASN New; phiên hết hạn giữa chừng phải báo đúng NOT_LOGGED_IN.
 
@@ -149,12 +147,9 @@ def _open_new_form(page: Page, xpath: str, log: Callable[[str], None]) -> Frame:
 
     def on_dialog(dialog: Any) -> None:
         nonlocal expired
-        if dialog.type == "alert" and _LOGIN_EXPIRED_ALERT in str(dialog.message or "").casefold():
+        if _is_login_expired_alert(dialog):
             expired = True
-            try:
-                dialog.accept()
-            except PlaywrightError:
-                pass
+            _close_alert(dialog)
 
     page.on("dialog", on_dialog)
     try:

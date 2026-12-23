@@ -281,8 +281,20 @@ def test_two_frames_claiming_different_tabs_stop_reject_all(clock, monkeypatch):
         confirm._active_confirm_mode(page)
 
 
+def test_reject_all_outside_edi_buyer_po_asks_for_the_tab(clock, monkeypatch):
+    frame = _confirm_frame(clock)
+    frame.active_tab = ""
+    monkeypatch.setattr(confirm, "_ACTIVE_CONFIRM_TAB_JS", "activeTab")
+
+    with pytest.raises(RuntimeError, match="^OC_REJECT_ALL_TAB_REQUIRED$"):
+        confirm._active_confirm_mode(_Page(clock, [frame]))
+
+
 def test_no_frame_knowing_the_tab_stops_reject_all(clock, monkeypatch):
     frame = _confirm_frame(clock)
+    frame.root.children.extend(
+        [element("a", id="tabNew"), element("a", id="tabRevision")]
+    )
     frame.active_tab = ""
     page = _Page(clock, [frame])
     monkeypatch.setattr(confirm, "_ACTIVE_CONFIRM_TAB_JS", "activeTab")

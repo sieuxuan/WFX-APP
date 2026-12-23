@@ -8,6 +8,7 @@ from wfx_panel.automation._common import (
     COMPANY_ID,
     Any,
     Callable,
+    Frame,
     Page,
     Playwright,
     PlaywrightError,
@@ -440,6 +441,41 @@ def _prepare_catalog_master(
             playwright.stop()
 
 
+_CATALOG_TREE_ATTEMPTS = 3
+
+
+def _read_catalog_tree(
+    page: Page,
+    category_name: str,
+    category_value: str,
+    log: Callable[[str], None],
+    read: Callable[[Frame], Any],
+) -> tuple[Frame, Any]:
+    """Mở cây Catalog và đọc folder, chịu được frame cây tải lại giữa chừng.
+
+    Ngay sau khi đăng nhập lại, WFX thay frame cây vừa tìm thấy. Mở lại qua đúng
+    hàm mở cây để Category được xác nhận trên document mới.
+    """
+    for attempt in range(1, _CATALOG_TREE_ATTEMPTS + 1):
+        try:
+            frame = _open_catalog_tree_on_page(
+                page, category_name, category_value, log
+            )
+            return frame, read(frame)
+        except PlaywrightTimeoutError:
+            raise
+        except PlaywrightError as error:
+            if attempt == _CATALOG_TREE_ATTEMPTS or page.is_closed():
+                raise
+            _write_log(
+                log,
+                "[CATALOG] Cây Catalog vừa tải lại; đang nhận lại cây mới "
+                f"({_first_line(error)}).",
+            )
+            _wait(page, 300)
+    raise AssertionError("unreachable")
+
+
 def scan_catalog_folders(
     category_name: str,
     category_value: str,
@@ -461,13 +497,13 @@ def scan_catalog_folders(
                 "Phiên chưa đăng nhập hoặc đã hết hạn.",
             )
 
-        frame = _open_catalog_tree_on_page(
+        _frame, folders = _read_catalog_tree(
             page,
             category_name,
             category_value,
             log,
+            lambda frame: _catalog_folder_nodes(frame),
         )
-        folders = _catalog_folder_nodes(frame)
         if not folders:
             return _result(
                 False,
@@ -536,13 +572,8 @@ def open_catalog_folder(
             (f for f in page.frames if "wfxcataloglist" in f.url.lower()),
             None,
         )
-        frame = _open_catalog_tree_on_page(
-            page,
-            category_name,
-            category_value,
-            log,
-        )
         if not node_id:
+            _open_catalog_tree_on_page(page, category_name, category_value, log)
             _click_catalog_master(page, log)
             _show_catalog_floating_filter(
                 page,
@@ -568,7 +599,13 @@ def open_catalog_folder(
                 },
             )
 
-        folder = _catalog_folder_for_node(frame, node_id)
+        frame, folder = _read_catalog_tree(
+            page,
+            category_name,
+            category_value,
+            log,
+            lambda tree: _catalog_folder_for_node(tree, node_id),
+        )
         if folder is None:
             return _result(
                 False,

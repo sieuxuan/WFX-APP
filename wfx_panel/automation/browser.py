@@ -35,6 +35,7 @@ from wfx_panel.automation.runtime import (
     _user_downloads_dir,
     connect_browser,
     invalidate_browser,
+    note_login_expired,
 )
 
 
@@ -442,6 +443,24 @@ def _connect_to_chrome(
     return browser, page
 
 
+_LOGIN_EXPIRED_ALERT = "login expired"
+
+
+def _is_login_expired_alert(dialog: Any) -> bool:
+    return (
+        getattr(dialog, "type", "") == "alert"
+        and _LOGIN_EXPIRED_ALERT in str(dialog.message or "").casefold()
+    )
+
+
+def _close_alert(dialog: Any) -> None:
+    """Bấm OK của đúng alert này; handler khác có thể đã bấm trước."""
+    try:
+        dialog.accept()
+    except PlaywrightError:
+        pass
+
+
 def _attach_dialog_handler(page: Page, log: Callable[[str], None]) -> None:
     """Giữ alert WFX hiện trên Chrome để người dùng đọc và xác nhận.
 
@@ -449,6 +468,10 @@ def _attach_dialog_handler(page: Page, log: Callable[[str], None]) -> None:
     ngay lập tức, vì vậy system alert chỉ chớp hoặc hoàn toàn không nhìn thấy.
     Chỉ gắn một listener tại một thời điểm; không gọi accept/dismiss để Chrome
     giữ dialog native cho đến khi người dùng trực tiếp xử lý.
+
+    Ngoại lệ duy nhất là alert ``Login expired please login again``: nó chỉ có
+    nút OK, không hỏi gì, và để nó mở thì mọi lượt kết nối CDP sau đều treo tới
+    khi có người bấm. Đóng đúng alert đó và báo runtime là phiên đã hết hạn.
     """
     def attach_to(target: Page) -> None:
         previous = getattr(target, "_wfx_dialog_handler", None)
@@ -459,6 +482,14 @@ def _attach_dialog_handler(page: Page, log: Callable[[str], None]) -> None:
                 pass
 
         def show_dialog(dialog: Any) -> None:
+            if _is_login_expired_alert(dialog):
+                note_login_expired()
+                _write_log(
+                    log,
+                    "[WFX ALERT] WFX báo phiên đã hết hạn; đã đóng thông báo.",
+                )
+                _close_alert(dialog)
+                return
             text = (dialog.message or "").strip().replace("\n", " ")
             _write_log(
                 log,

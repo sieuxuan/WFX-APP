@@ -2262,7 +2262,24 @@ def test_update_notification_is_automatic_but_only_once_per_release(monkeypatch)
     assert saved == [{"last_update_notice": "release-110"}]
 
 
-def test_packaged_startup_syncs_default_autostart(monkeypatch):
+def test_packaged_startup_clears_the_run_key_left_by_the_old_default(monkeypatch):
+    import wfx_panel.panel_app as module
+
+    calls = []
+    monkeypatch.setattr(module.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(module.prefs, "load_prefs", lambda: {"autostart": False})
+    monkeypatch.setattr(
+        module.autostart, "sync", lambda enabled: calls.append(enabled) or False
+    )
+    monkeypatch.setattr(
+        module.prefs, "save_prefs", lambda **kwargs: calls.append(kwargs)
+    )
+
+    assert module._sync_packaged_autostart() is False
+    assert calls == [False]
+
+
+def test_packaged_startup_syncs_chosen_autostart(monkeypatch):
     import wfx_panel.panel_app as module
 
     calls = []

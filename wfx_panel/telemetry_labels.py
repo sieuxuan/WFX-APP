@@ -237,6 +237,7 @@ ERROR_CODE_INFO = {
     'OC_REJECT_ALL_FAILED': ('Không hoàn tất được Reject All OC', 'Kiểm tra màn EDI Buyer PO rồi thử lại; nếu vẫn lỗi, bấm Báo lỗi.'),
     'OC_REJECT_ALL_NOT_READY': ('Màn Reject OC chưa sẵn sàng', 'Mở tab New hoặc Revision cần xử lý trên WFX rồi thử lại.'),
     'OC_REJECT_ALL_PROCESS_TIMEOUT': ('PO chưa rời khỏi tab sau khi Reject', 'Kiểm tra PO đang dừng trên WFX trước khi tiếp tục.'),
+    'OC_REJECT_ALL_TAB_REQUIRED': ('Chưa mở EDI Buyer PO để Reject', 'Mở EDI Buyer PO trên WFX, chọn tab New hoặc Revision rồi bấm Reject All lại.'),
     'OC_REJECT_ALL_REFUSED': ('WFX từ chối Reject PO', 'Đọc thông báo WFX trong thẻ kết quả, kiểm tra PO đó trên WFX rồi chạy lại.'),
     'OC_REJECT_ALL_UNCONFIRMED': ('Chưa đọc được kết quả Reject OC', 'Kiểm tra tab đang mở trên WFX trước khi chạy lại.'),
     'NETWORK_UNAVAILABLE': ('Mất kết nối mạng khi đăng nhập WFX', 'Kiểm tra mạng rồi thử lại; mật khẩu đã lưu vẫn được giữ.'),

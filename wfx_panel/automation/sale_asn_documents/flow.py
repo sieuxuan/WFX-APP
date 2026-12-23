@@ -20,8 +20,11 @@ from wfx_panel.automation.modules import (
     _active_wfx_page,
     _apply_module_search,
     _clear_list_search_fields,
+    _grid_signature,
+    _GridRequests,
     _open_list_search_context,
     _search_input_in_frame,
+    _wait_grid_reflects_search,
 )
 from wfx_panel.automation.sale_asn_documents.constants import (
     BUYER_INVOICE_SELECTOR,
@@ -87,7 +90,22 @@ def prepare_sale_asn_documents(
                 timeout_s=8,
                 scan_horizontal=True,
             )
-            _apply_module_search(page, field, query, selected_field.label, log)
+            before = _grid_signature(frame)
+            requests = _GridRequests(page, frame)
+            try:
+                _apply_module_search(page, field, query, selected_field.label, log)
+                # Bảng đang tải và bảng rỗng trông giống hệt nhau; chỉ request
+                # GetData mới cho biết WFX đã trả lời. Không chờ nó thì invoice
+                # có thật bị báo là không tìm thấy.
+                if not _wait_grid_reflects_search(
+                    page, frame, before, requests=requests
+                ):
+                    raise PlaywrightTimeoutError(
+                        f"WFX chưa trả kết quả tìm {selected_field.label}. "
+                        "Hãy thử lại sau ít phút."
+                    )
+            finally:
+                requests.close()
 
         expected_invoice = query if filter_kind == "invoice_no" else ""
         root, payload = _sale_asn_result_grid(

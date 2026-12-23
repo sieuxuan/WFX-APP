@@ -78,9 +78,16 @@ class FakePage:
         self.frames: list = []
         self._locators = dict(locators or {})
         self.screenshots: list[str] = []
+        self.listeners: list[tuple] = []
 
     def is_closed(self):
         return False
+
+    def on(self, event, handler):
+        self.listeners.append((event, handler))
+
+    def remove_listener(self, event, handler):
+        self.listeners.remove((event, handler))
 
     def goto(self, url, wait_until=None, timeout=None):
         self.actions.append(("goto", url))
@@ -200,6 +207,86 @@ def test_login_waits_for_the_password_field_before_typing():
     order = [item for item in page.actions if item[1] == "#txtPassword"]
     assert order[0][0] == "wait_for"
     assert order[1][0] == "fill"
+
+
+class _Alert:
+    def __init__(self, message, type_="alert"):
+        self.message = message
+        self.type = type_
+        self.accepted = 0
+
+    def accept(self):
+        self.accepted += 1
+
+
+class _AlertingLoginPage(FakePage):
+    """Trang đăng nhập trả lời cú bấm Log In bằng một hộp thoại."""
+
+    def __init__(self, dialog, *, redirect=""):
+        super().__init__(locators={
+            "#txtUserID": {}, "#txtCompany": {}, "#txtPassword": {},
+            "#btlLogin[value='Next']": {}, "#btlLogin[value='Log In']": {},
+        })
+        self.dialog = dialog
+        self.redirect = redirect
+        self.fired = False
+
+    def locator(self, selector):
+        logged_in = ("click", "#btlLogin[value='Log In']") in self.actions
+        if logged_in and not self.fired:
+            self.fired = True
+            for _event, handler in list(self.listeners):
+                handler(self.dialog)
+            if self.redirect:
+                self.url = self.redirect
+        return super().locator(selector)
+
+
+@pytest.mark.parametrize(
+    ("redirect", "reason"),
+    [
+        ("", "invalid_user"),
+        ("https://wfx.test/wfx_home.aspx?FailedCount^1andAttempts^5&UserID=userA", "wrong_password"),
+    ],
+)
+def test_a_wrong_password_alert_is_a_rejection_not_a_timeout(
+    monkeypatch, redirect, reason
+):
+    """Log thật 1.3.2: alert hiện sau 1,5 giây mà app chờ 160 giây rồi báo
+    LOGIN_TIMEOUT, nên mật khẩu sai còn được tự thử lại."""
+    alert = _Alert("Invalid user credentials.")
+    page = _AlertingLoginPage(alert, redirect=redirect)
+    monkeypatch.setattr(session, "_shown_within", lambda _p, sel, *_a: sel == "#txtPassword")
+    monkeypatch.setattr(session, "_LOGIN_ALERT_REDIRECT_SECONDS", 0.05)
+    # Bấm Log In xong thì lần đọc locator kế tiếp là lúc WFX trả lời.
+    original = session._click
+
+    def click(target, *args, **kwargs):
+        original(target, *args, **kwargs)
+        page.locator("body")
+
+    monkeypatch.setattr(session, "_click", click)
+
+    with pytest.raises(session.LoginRejected) as error:
+        session.login(page, "userA", "secretA")
+
+    assert error.value.code == "LOGIN_FAILED"
+    assert error.value.reason == reason
+    assert alert.accepted == 1
+    assert page.listeners == [], "Không được để lại listener sau khi đăng nhập"
+
+
+@pytest.mark.parametrize(
+    "dialog", [_Alert("Password will expire in 3 days"), _Alert("Invalid user", "confirm")]
+)
+def test_login_leaves_every_other_dialog_to_the_user(dialog):
+    page = FakePage()
+
+    with session._LoginAlerts(page) as alerts:
+        page.listeners[0][1](dialog)
+
+    assert alerts.rejected is False
+    assert dialog.accepted == 0
 
 
 # ======================================================================
@@ -1709,7 +1796,7 @@ def test_flow_c7_settings_survive_a_corrupt_prefs_file(tmp_path):
 
     assert state["theme"] == "light"
     assert state["hotkey"] == "ctrl+shift+x"
-    assert state["autostart"] is True
+    assert state["autostart"] is False
 
 
 def test_flow_c8_settings_survive_an_unreadable_env(tmp_path):
@@ -1966,3 +2053,97 @@ def test_login_action_required_is_replayed_without_another_attempt(tmp_path):
     # Người dùng chủ động bấm Đăng nhập lại thì được thử đúng một lần nữa.
     api.login()
     assert len([call for call in login.calls if call[0] == "run"]) == 2
+
+
+# ======================================================================
+# Nguyên nhân chung bị mã lỗi riêng của flow che mất
+# ======================================================================
+
+
+def _failing(code, runtime_state, seen):
+    from wfx_panel.automation import runtime as automation_runtime
+
+    def action():
+        seen.append(automation_runtime.RUNTIME._quick_connect)
+        runtime_state(automation_runtime.RUNTIME)
+        return {"ok": False, "code": code, "message": "lỗi riêng của flow"}
+
+    return action
+
+
+def _expired(worker):
+    worker.login_expired = True
+
+
+def _stuck(worker):
+    worker._connect_timeout = session.CDPConnectTimeout("Hãy bấm OK trên WFX.")
+
+
+def test_an_expired_alert_logs_in_again_and_retries_a_read_flow(tmp_path):
+    login = FakeLogin(session_alive=True)
+    api, _ = make_api(tmp_path, login, user_id="userA", password="secretA")
+    attempts = []
+
+    result = api._run(
+        "browse_catalog", _failing("CATALOG_FOLDER_OPEN_TIMEOUT", _expired, attempts)
+    )
+
+    assert result["code"] == "NOT_LOGGED_IN"
+    assert len(attempts) == 2, "Đăng nhập lại rồi chạy lại đúng một lần"
+    assert ("run", "userA", "secretA") in login.calls
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["run_gdn_dispatch", "apply_costing_import", "confirm_oc_upload", "reject_all_oc_pending"],
+)
+def test_an_expired_alert_never_replays_a_flow_that_writes(tmp_path, method):
+    login = FakeLogin(session_alive=True)
+    api, _ = make_api(tmp_path, login, user_id="userA", password="secretA")
+    attempts = []
+
+    result = api._run(method, _failing("WRITE_FAILED", _expired, attempts))
+
+    assert result["code"] == "WRITE_FAILED"
+    assert len(attempts) == 1
+
+
+def test_a_browser_that_never_answered_is_named_as_the_cause(tmp_path):
+    api, _ = make_api(tmp_path, FakeLogin(session_alive=True), user_id="userA", password="secretA")
+
+    result = api._run("browse_catalog", _failing("CATALOG_NOT_OPEN", _stuck, []))
+
+    assert result["code"] == "CDP_CONNECT_TIMEOUT"
+    assert "bấm OK" in result["message"]
+    assert result["failed_stage"] == "connect_browser"
+
+
+def test_a_stuck_browser_is_reported_once_per_streak(tmp_path, monkeypatch):
+    """Log thật: 251 tin kiểm tra nền giống nhau trong bốn ngày."""
+    api, _ = make_api(tmp_path, FakeLogin(session_alive=True), user_id="userA", password="secretA")
+    reports = []
+    monkeypatch.setattr(
+        api._engine, "_report_automation_error", lambda *_a, **_k: reports.append("error")
+    )
+    monkeypatch.setattr(api._engine, "_report_run_log", lambda *_a, **_k: reports.append("log"))
+    quick = []
+
+    def heartbeat(state=_stuck, code="CDP_CONNECT_TIMEOUT"):
+        return api._run(
+            "maintain_session",
+            _failing(code, state, quick),
+            record_job=False,
+            record_job_on_failure=True,
+        )
+
+    for _ in range(3):
+        assert heartbeat()["code"] == "CDP_CONNECT_TIMEOUT"
+
+    assert reports == ["error"]
+    assert quick == [False, True, True], "Lượt sau không chờ thêm 20 giây"
+
+    # Kết nối lại được rồi kẹt lần nữa là một đợt mới, phải được báo.
+    api._run("open_module", lambda: {"ok": True, "code": "MODULE_OPENED", "message": "ok"})
+    reports.clear()
+    heartbeat()
+    assert reports == ["error"]

@@ -780,6 +780,29 @@ def test_cargo_ready_date_checks_the_value_of_a_read_only_wfx_cell(existing_date
             browser.close()
 
 
+def test_cargo_ready_date_waits_for_a_cell_wfx_is_still_redrawing():
+    """Log thật: ô chưa có nhãn sửa ngay sau lượt ghi trước đã bị kết luận là
+    WFX không cho sửa."""
+    rows = [{"po_no": "PO1", "style_no": "STYLE A", "cargo_ready_date": "2026-11-20"}]
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page()
+            page.set_content("""
+                <table id="gridOrderDetails_tblGridContent"><tr class="trContent">
+                  <td id="colOrderRefNum">PO1</td><td id="colStyle">STYLE A</td>
+                  <td id="colFFDate1"></td>
+                </tr></table>
+                <script>setTimeout(() => {
+                  document.querySelector('#colFFDate1').innerHTML = '<input value="">';
+                }, 700);</script>
+            """)
+            order_details._fill_order_cargo_ready_dates(page, rows, lambda _line: None)
+            assert page.locator("td#colFFDate1 input").input_value() == "20 Nov 2026"
+        finally:
+            browser.close()
+
+
 def test_order_details_fills_only_the_top_matching_po_style_row_even_on_retry():
     rows = [{
         "po_no": "PO0003791", "style_no": "S25-0125", "qty": "55",

@@ -279,6 +279,28 @@ class AutomationRuntime:
         self._unclaimed_downloads: list[Any] = []
         self._tracked_contexts: set[int] = set()
         self.log_sink: Callable[[str], None] | None = None
+        # Dấu vết của lượt chạy hiện tại, xem ``begin_attempt``.
+        self._connect_timeout: CDPConnectTimeout | None = None
+        self._connected = False
+        self._quick_connect = False
+        self.login_expired = False
+
+    def begin_attempt(self, *, quick_connect: bool = False) -> None:
+        """Bắt đầu một lượt chạy flow: quên kết nối/phiên của lượt trước.
+
+        ``quick_connect`` bỏ lượt kết nối lại 20 giây, dùng cho kiểm tra nền khi
+        trình duyệt đã biết là đang kẹt: nó không được chiếm worker nửa phút
+        mỗi lần rồi làm cú bấm của người dùng nhận ``ACTION_IN_PROGRESS``.
+        """
+        self._quick_connect = quick_connect
+        self._connect_timeout = None
+        self._connected = False
+        self.login_expired = False
+
+    @property
+    def never_connected(self) -> CDPConnectTimeout | None:
+        """Lỗi kết nối khi lượt này chưa từng chạm được vào trình duyệt."""
+        return None if self._connected else self._connect_timeout
 
     def _ensure_thread(self) -> None:
         """Bảo đảm có worker sống. Trả về sau khi thread đã được xếp hàng chạy.
@@ -323,6 +345,7 @@ class AutomationRuntime:
                     return
                 self._cancel.clear()
                 self._defer_depth = 0
+                self.begin_attempt()
                 with self._state_lock:
                     self._active = True
                 try:
@@ -498,6 +521,10 @@ class AutomationRuntime:
                 except Exception:
                     pass
                 self._browser = None
+            if self.never_connected is not None:
+                # Flow gồm nhiều bước con: bước đầu đã chờ đủ hai lượt thì các
+                # bước sau không được bắt người dùng chờ thêm 30 giây nữa.
+                raise self.never_connected
         try:
             browser = playwright.chromium.connect_over_cdp(
                 cdp_url,
@@ -510,20 +537,26 @@ class AutomationRuntime:
             if in_worker:
                 self.checkpoint()
             try:
+                if in_worker and self._quick_connect:
+                    raise
                 browser = playwright.chromium.connect_over_cdp(
                     cdp_url,
                     timeout=CDP_CONNECT_RETRY_TIMEOUT_MS,
                     no_defaults=True,
                 )
             except PlaywrightTimeoutError as error:
-                raise CDPConnectTimeout(
+                timeout = CDPConnectTimeout(
                     # Một alert/confirm đang mở ở bất kỳ tab nào cũng chặn CDP
                     # attach cho tới khi người dùng bấm, nên nêu nó đầu tiên.
                     "Chưa kết nối được trình duyệt làm việc. Nếu WFX đang hiện hộp "
                     "thông báo trên trình duyệt, hãy bấm OK rồi bấm Kiểm tra lại."
-                ) from error
+                )
+                if in_worker:
+                    self._connect_timeout = timeout
+                raise timeout from error
         self._preserve_native_dialogs(browser)
         if in_worker:
+            self._connected = True
             self._browser = browser
             self._track_downloads(browser)
         return browser
@@ -599,6 +632,22 @@ def request_cancel() -> bool:
 
 def checkpoint() -> None:
     RUNTIME.checkpoint()
+
+
+def begin_attempt(*, quick_connect: bool = False) -> None:
+    RUNTIME.begin_attempt(quick_connect=quick_connect)
+
+
+def never_connected() -> CDPConnectTimeout | None:
+    return RUNTIME.never_connected
+
+
+def note_login_expired() -> None:
+    RUNTIME.login_expired = True
+
+
+def login_expired() -> bool:
+    return RUNTIME.login_expired
 
 
 def connect_browser(playwright: Any, cdp_url: str) -> Browser:

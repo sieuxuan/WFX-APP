@@ -77,9 +77,11 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
 - Launcher 48×48 logical mở panel; native bounds phải scale theo DPI của HWND
   (48/60/72/96 physical tại 100/125/150/200%), kể cả khi cửa sổ đang hidden.
   Hotkey mặc định là `Ctrl+Shift+X`.
-- Bản EXE mặc định bật `Khởi động cùng Windows` cho cài đặt mới và đồng bộ
-  Windows Run key sau khi giữ được single-instance lock. Nếu người dùng đã tắt
-  thì phải giữ nguyên lựa chọn đó. Chạy source development không được tự đăng
+- `Khởi động cùng Windows` mặc định TẮT; chỉ bật khi người dùng tự bật công tắc
+  (`prefs.autostart_chosen`). Bản cũ mặc định bật và ghi `autostart: true` cho
+  mọi người, nên giá trị đó không kèm `autostart_chosen` được coi là tắt và lần
+  mở kế tiếp xóa Windows Run key. Bản EXE đồng bộ Run key sau khi giữ được
+  single-instance lock và luôn giữ lựa chọn của người dùng. Chạy source development không được tự đăng
   ký Python/Pythonw vào startup.
 - Menu khay hệ thống có hai lựa chọn thoát rõ ràng: `Thoát và đóng trình duyệt`
   gửi CDP `Browser.close` tới đúng Chrome automation để giải phóng RAM, còn
@@ -128,7 +130,19 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   một alert/confirm đang mở ở bất kỳ tab nào chặn `connect_over_cdp` tới khi
   người dùng bấm, nên câu lỗi phải nhắc bấm OK trên hộp thông báo WFX.
   Driver Playwright thoát sớm lúc khởi động (`AttributeError _playwright`) được
-  khởi động lại đúng một lần.
+  khởi động lại đúng một lần. Trong cùng một lượt chạy, khi lần kết nối đầu đã
+  hết cả hai lượt thì các bước sau báo lỗi ngay, không chờ lại. Flow chưa từng
+  kết nối được Chrome phải trả `CDP_CONNECT_TIMEOUT`
+  (`failed_stage=connect_browser`), không phải mã riêng của nó như
+  `CATALOG_NOT_OPEN`. Kiểm tra nền gặp lỗi này liên tiếp chỉ ghi lịch sử và gửi
+  webhook ở lần đầu của mỗi đợt; các lần sau chỉ thử kết nối 10 giây. Đợt kết
+  thúc khi có một lượt kết nối được.
+- Alert `Login expired please login again` là alert duy nhất app được tự đóng
+  (`_attach_dialog_handler`): chỉ có nút OK và để mở thì mọi lượt kết nối sau
+  đều treo. Sau đó flow hỏng được đổi thành `NOT_LOGGED_IN` để đăng nhập lại và
+  chạy lại đúng một lần, nhưng chỉ với method trong
+  `run_policy.LOGIN_EXPIRED_RETRY_METHODS` (mở màn, tìm, đọc). Không bao giờ
+  thêm flow ghi dữ liệu vào danh sách này.
 - Nếu một flow do user kích hoạt phát hiện `CHROME_CLOSED`, app phải tự mở lại
   trình duyệt làm việc, đăng nhập bằng credential đã lưu và retry toàn bộ flow
   đúng một lần. Heartbeat nền không tự mở lại Chrome khi user chủ động đóng.
@@ -172,6 +186,9 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   tự đăng nhập lại (kể cả khi đến từ lượt `login`/`open_chrome`) cho tới khi
   người dùng lưu credential mới hoặc bấm Đăng nhập; lượt bị chặn trả lại đúng
   mã/câu cũ.
+  WFX cũng báo sai mật khẩu bằng alert `Invalid user credentials` mà KHÔNG đổi
+  URL. `login()` nghe đúng alert này, đóng nó, chờ tối đa 1,5 giây xem có
+  `?FailedCount^n…` rồi trả `LOGIN_FAILED`; mọi hộp thoại khác giữ nguyên.
 - Kết quả gửi sang UI phải kèm `method` của flow sinh ra nó. Kiểm tra nền
   (`maintain_session`) thất bại chỉ được đổi trạng thái phiên, dòng trạng thái và ghi
   đúng một dòng `jobs.json`; không được ép mở sheet Tài khoản đang bị khóa
@@ -471,7 +488,8 @@ Mỗi nút trong module là một flow riêng:
   flow, runtime yêu cầu GC cho từng page nhưng không reload/đóng tab.
 - Ngay khi kết nối CDP, runtime gắn listener dialog ở context để giữ nguyên
   alert/confirm/prompt cho mọi tab và popup mới, kể cả flow chỉ đọc chưa gắn
-  handler riêng. Listener chung không tự accept/dismiss hoặc lấy focus. Chỉ
+  handler riêng. Listener chung không tự accept/dismiss hoặc lấy focus (ngoại lệ
+  duy nhất của handler theo flow là alert `Login expired`, xem mục phiên). Chỉ
   handler của một thao tác automation cụ thể mới được xử lý xác nhận của nó.
 - Chrome/Chromium 150+ trên Windows phải khởi động với
   `--disable-features=LaunchShellExecuteViaExplorer` để tránh hồi quy Chromium
@@ -804,6 +822,9 @@ Các workflow riêng hiện có:
   khi bấm lại. Sau Confirm phải chờ Style biến mất khỏi tab New/Revision và
   bảng ổn định tối đa 180 giây rồi mới chuyển Style tiếp theo. Nếu kết quả chưa
   rõ hoặc quá thời gian, dừng toàn bộ flow và không tự retry.
+- Reject All khi WFX chưa mở EDI Buyer PO (không frame nào có `#tabNew` và
+  `#tabRevision`) trả `OC_REJECT_ALL_TAB_REQUIRED`, không gửi telemetry. Đã ở
+  EDI mà không đọc được tab đang chọn thì vẫn là `OC_REJECT_ALL_NOT_READY`.
 - Confirm/Reject: `_CONFIRM_GROUPS_JS` trả `null` khi bảng chưa render, khác
   bảng rỗng; vòng lặp chờ/resolve lại frame (`_read_pending`) chứ không kết luận
   "đã hết". Collector hộp thoại sống suốt click + chờ; alert từ chối (không phải
@@ -1034,7 +1055,10 @@ Các workflow riêng hiện có:
   cùng bộ tiêu chí vẫn rỗng. Mỗi lần nhận được kết quả của bộ tiêu chí dài hơn
   thì tính lại 40 giây. Menu New gặp alert `Login expired` thì app đóng đúng
   alert đó và trả `NOT_LOGGED_IN` để đăng nhập lại rồi chạy lại cả flow. Ô Order
-  Details hết giờ vì WFX vẽ lại bảng thì đánh dấu lại đúng ô, tối đa 3 lượt.
+  Details hết giờ vì WFX vẽ lại bảng thì đánh dấu lại đúng ô, tối đa 3 lượt, kể
+  cả ô Cargo Ready Date. Ô chưa có nhãn sửa phải chờ 2 giây rồi mới được kết
+  luận `SALE_ASN_FIELD_NOT_EDITABLE`. Bấm Tiếp tục sau một lượt lỗi thì chờ bảng
+  Order Details hiện lại tối đa 15 giây.
   Nếu WFX tự đóng popup giữa hai PO,
   automation phải xác nhận các dòng vừa thêm trong Order Details, mở lại Add
   Order Details và tiếp tục đúng dòng kế, không thêm lại dòng đã có. Không click
@@ -1100,6 +1124,8 @@ Các workflow riêng hiện có:
   Nhãn nút `Xuất Invoice + PKL` là cố định; Invoice No. hiện ở đầu thẻ kết quả,
   tuyệt đối không nhét vào nhãn nút vì `.special-primary-button` là
   `white-space: nowrap` nên số invoice dài sẽ tràn khỏi thẻ.
+  Luồng Documents chờ đúng request `GetData` như Search module; WFX chưa trả lời
+  thì trả `SALE_ASN_REPORT_NOT_READY`, không đọc bảng rỗng thành không có Invoice.
   Luồng Documents nhận Invoice No. đang nhập
   hoặc đúng một dòng đang chọn; xác nhận invoice độc lập với cột Docs rồi quét
   ngang AG Grid để tìm/click Docs theo metadata vì mỗi user có thể kéo cột tới
@@ -1219,7 +1245,9 @@ Các workflow riêng hiện có:
   RMPO hoặc trạng thái No records ổn định; không báo thiếu `gridRMPO` khi Header
   và Content được WFX render thành hai table độc lập. Luồng nước ngoài mở Sourcing ASN New
   `//*[@id="0005_0105_1200_0010"]/a`, chọn Order Type `RMPO`, Supplier, Add,
-  chọn đúng RMPO theo Order No. trong `#sectionRMPOList` rồi Add & Close. Đây là
+  chọn đúng RMPO theo Order No. trong `#sectionRMPOList` rồi Add & Close. Bấm Add
+  mà bảng chọn RMPO không mở thì câu lỗi phải nêu đúng bước Add và log ghi tên
+  trang `.aspx` đang mở (không ghi query). Đây là
   checkpoint bắt buộc: user tự nhập số lượng/thông tin và Confirm Sourcing ASN;
   app không tự Confirm và chỉ mở GRN sau khi user xác nhận `Tiếp tục làm GRN`.
   GRN Pending mở bằng `//*[@id="0050_0020_0380"]/a`: nước ngoài chọn Receipt

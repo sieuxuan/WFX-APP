@@ -20,6 +20,7 @@ from openpyxl import Workbook
 
 from tests.fakes.automation_boundary import FakePage, WfxWorld, wire_automation
 from tests.fakes.module_reflection import patch_automation
+from tests.fakes.sale_asn_search import wire_search_requests
 from tests.fakes.wfx_dom import install_fake_clock
 from wfx_panel.automation import sale_asn_documents as docs
 
@@ -261,6 +262,7 @@ def _reach_grid(monkeypatch, rows):
     patch_automation(monkeypatch, docs, "_clear_list_search_fields", lambda *_a, **_k: None)
     patch_automation(monkeypatch, docs, "_search_input_in_frame", lambda *_a, **_k: "field")
     patch_automation(monkeypatch, docs, "_apply_module_search", lambda *_a, **_k: None)
+    wire_search_requests(monkeypatch, docs)
     patch_automation(
         monkeypatch, docs,
         "_sale_asn_result_grid",
@@ -333,3 +335,22 @@ def test_popups_are_closed_even_when_the_run_fails(
     assert opened and opened[0].closed is True
     assert before.closed is False
     assert world.driver_stops == 1
+
+
+def test_an_unanswered_search_is_not_reported_as_a_missing_invoice(
+    monkeypatch, world, tmp_path
+):
+    """WFX chưa trả lời thì bảng rỗng là của lúc đang tải."""
+    wire_automation(monkeypatch, docs, world)
+    _reach_grid(monkeypatch, [])
+    closed = wire_search_requests(monkeypatch, docs, answered=False)
+    patch_automation(
+        monkeypatch, docs, "_sale_asn_result_grid",
+        lambda *_a, **_k: pytest.fail("Không được đọc bảng khi WFX chưa trả lời"),
+    )
+
+    result = _prepare(world, tmp_path)
+
+    assert result["code"] == "SALE_ASN_REPORT_NOT_READY"
+    assert "chưa trả kết quả" in result["message"]
+    assert closed == [True]

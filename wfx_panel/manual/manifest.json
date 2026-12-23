@@ -436,6 +436,7 @@
               "OC_REJECT_ALL_NOT_READY",
               "OC_REJECT_ALL_PROCESS_TIMEOUT",
               "OC_REJECT_ALL_REFUSED",
+              "OC_REJECT_ALL_TAB_REQUIRED",
               "OC_REJECT_ALL_UNCONFIRMED"
             ]
           }

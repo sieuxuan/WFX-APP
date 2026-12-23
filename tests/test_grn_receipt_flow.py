@@ -487,6 +487,43 @@ def test_a_foreign_receipt_stops_at_the_sourcing_asn_checkpoint(
     assert any("Đã Add RMPO vào Sourcing ASN" in line for line in lines)
 
 
+def test_an_add_that_opens_nothing_names_the_add_step(monkeypatch, clock):
+    def never(*_a, failure="", **_k):
+        raise PlaywrightTimeoutError(failure)
+
+    _wire_receipt(
+        monkeypatch,
+        clock,
+        _wait_new_context_frame=never,
+        _describe_open_frames=lambda *_a: "WFXSourcingASN.aspx(mới)",
+    )
+    lines: list[str] = []
+
+    result = receipt.prepare_grn_receipt(
+        RMPO_XPATH, "RMPO/2345", "PSHK", "foreign", lines.append
+    )
+
+    assert result["code"] == "GRN_PREPARE_FAILED"
+    assert "sau khi bấm Add" in result["message"]
+    assert any("WFXSourcingASN.aspx" in line for line in lines)
+
+
+def test_open_frames_are_described_by_page_name_only(clock):
+    kept = ContextFrame(("#sectionRMPOList",), clock)
+    kept.url = "https://wfx.test/wfx/WFXSourcingASN.aspx?ID=12345&SessionID=abc"
+    popup = ContextFrame((), clock)
+    popup.url = "https://wfx.test/wfx/WFXPopup.aspx?ID=999"
+    context = Context(ContextPage(kept, clock=clock))
+    page_ids, snapshots = grn_frames._snapshot_context(context, "grn-test")
+    context.pages.append(ContextPage(popup, clock=clock))
+
+    text = grn_frames._describe_open_frames(
+        context, page_ids, snapshots, "#sectionRMPOList"
+    )
+
+    assert text == "WFXPopup.aspx(mới), WFXSourcingASN.aspx(cũ, có bảng)"
+
+
 def test_a_domestic_receipt_goes_straight_to_choosing_a_site(
     monkeypatch, clock
 ):

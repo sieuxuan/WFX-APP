@@ -806,6 +806,38 @@ def test_the_alert_is_left_on_screen_for_the_user(monkeypatch):
     assert Dialog.page.fronted == 1
 
 
+@pytest.mark.parametrize(
+    ("message", "kind", "closed"),
+    [
+        ("Login expired please login again.", "alert", True),
+        ("Login expired please login again.", "confirm", False),
+        ("PO already exists", "alert", False),
+    ],
+)
+def test_only_the_login_expired_alert_is_closed_for_the_user(
+    monkeypatch, message, kind, closed
+):
+    noted: list[bool] = []
+    monkeypatch.setattr(browser_module, "note_login_expired", lambda: noted.append(True))
+    page = _DialogPage()
+    accepted: list[bool] = []
+
+    class Dialog:
+        def __init__(self):
+            self.message = message
+            self.type = kind
+            self.page = _DialogPage()
+
+        def accept(self):
+            accepted.append(True)
+
+    browser_module._attach_dialog_handler(page, _quiet())
+    page.handlers[0][1](Dialog())
+
+    assert bool(accepted) is closed
+    assert bool(noted) is closed
+
+
 def test_a_previous_handler_is_removed_before_a_new_one_is_attached(
     monkeypatch,
 ):
