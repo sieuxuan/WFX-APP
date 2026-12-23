@@ -647,19 +647,6 @@ async function runCatalogAction(filterKind, query, destination = null) {
   return result;
 }
 
-function syncCatalogKind() {
-  const category = $(".catalog-category")?.value || "";
-  const input = $(".catalog-query");
-  if (input) {
-    const label = category === "Apparel"
-      ? "Article Code hoặc Buyer Reference"
-      : "Article Code hoặc Article Name";
-    input.placeholder = label;
-    input.setAttribute("aria-label", label);
-  }
-  hideArticleSuggestions();
-}
-
 function setArticleLibraryStatus(state) {
   const host = $(".catalog-article-library");
   const label = $(".catalog-article-library-status");

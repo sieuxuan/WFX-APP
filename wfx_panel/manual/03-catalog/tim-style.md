@@ -9,8 +9,8 @@ WFX.
 2. Mở module Catalog.
 3. Chọn Category phù hợp với Style.
 4. Bấm `Mở Catalog` nếu bạn muốn mở danh sách Catalog trước.
-5. Nhập Article Code hoặc Buyer Reference (Apparel) / Article Name (Category
-   khác) vào cùng một ô tìm. Không cần chọn kiểu tìm.
+5. Nhập Article Code hoặc Article Name (cột `Name` trên WFX) vào cùng một ô
+   tìm. Không cần chọn kiểu tìm.
 6. Chọn một gợi ý nếu danh sách gợi ý xuất hiện.
 7. Bấm `Tìm`.
 
@@ -20,12 +20,11 @@ WFX.
 > Ứng dụng tự nhận Article Code: Apparel là nội dung bắt đầu bằng `SWV`,
 > `SKN` (hoặc `PSW`/`PSK`/`PSG` kèm số), Category khác là chữ + dãy số như
 > `T0000001`; gõ đúng 4 số (ví dụ `1649`) cũng được tìm theo Code. Nội dung
-> khác được tìm theo Buyer Reference với Apparel và theo Article Name với
-> Category còn lại.
+> khác được tìm theo Article Name ở mọi Category. Bạn chỉ cần gõ một phần của
+> tên, ví dụ mã style `GMPA08941` nằm trong tên.
 
 > [!meo]
-> Nếu Buyer Reference hoặc Article Name bạn gõ khớp đúng một Article Code trong
-> Thư viện Article, ứng dụng tìm thẳng bằng Code đó và mở Style luôn, không
+> Nếu Article Name bạn gõ khớp đúng một Article Code trong Thư viện Article, ứng dụng tìm thẳng bằng Code đó và mở Style luôn, không
 > bắt chọn thêm lần nữa.
 
 > [!meo]
@@ -63,7 +62,7 @@ WFX.
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| Không tìm thấy kết quả | Kiểm tra lại Category và nội dung đã nhập rồi bấm `Tìm` lần nữa. |
+| Không tìm thấy kết quả | Kiểm tra lại Category và nội dung đã nhập rồi bấm `Tìm` lần nữa. Ô tìm không dò cột Buyer Reference; nếu mã đó không nằm trong tên Style, hãy tìm bằng Article Code. |
 | Có nhiều Style gần giống nhau | Bấm đúng Article Code trong danh sách hiện dưới ô tìm. |
 | Catalog chưa sẵn sàng | Bấm `Mở Catalog`, chờ danh sách hiện đủ rồi tìm lại. |
 | Không mở được Master | WFX chưa hiện danh sách sau vài lần bấm Master. Chờ WFX tải xong rồi bấm `Tìm` lại. |

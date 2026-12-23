@@ -304,10 +304,11 @@ có mục hướng dẫn phủ thì `tests/test_manual.py` sẽ đỏ. Cách vi�
   Reference. UI gửi `filter_kind="auto"`; `controllers/catalog_query.py` đổi
   thành kiểu cụ thể trước khi chạm automation: khớp exact một Code trong Thư
   viện Article → Code; Apparel bắt đầu `SWV`/`SKN`/`PS[WKG]`+số, Category khác
-  dạng chữ + ≥4 số, hoặc đúng 4 chữ số → Code; Buyer Reference (Apparel)/
-  Article Name (khác) khớp exact chỉ một Code → tìm thẳng Code đó; còn lại
-  tìm theo Buyer Reference/Article Name. Apparel KHÔNG dùng luật chữ + số
-  chung vì Buyer Reference có dạng `GMPA08941`. Kiểu tìm truyền rõ (Gần đây,
+  dạng chữ + ≥4 số, hoặc đúng 4 chữ số → Code; Article Name khớp
+  exact chỉ một Code → tìm thẳng Code đó; còn lại tìm theo Article Name ở mọi
+  Category (đo trên WFX thật 23/12/2026: ô lọc `Name Filter Input`, cột
+  `lnkArticleName`). Ô tìm KHÔNG dò Buyer Reference. Apparel KHÔNG dùng luật
+  chữ + số chung vì tên có chứa mã dạng `GMPA08941`. Kiểu tìm truyền rõ (Gần đây,
   dòng kết quả) giữ nguyên. Gợi ý `suggest_articles(..., "auto", ...)` theo
   cùng luật.
 - Công tắc `Tự mở Catalog khi vào màn này` (`prefs.catalog_auto_prepare`, mặc
@@ -583,12 +584,10 @@ Các workflow riêng hiện có:
   Ledger, lưu phân bổ vào bộ nhớ bản New và đối chiếu lại; không gọi API lưu
   hóa đơn hoặc `CostCentreAllocSaveData`. View chỉ đọc không cản tạo New.
 
-- Catalog: Category/folder, Master, Article Code; Apparel dùng Buyer Reference,
-  category khác dùng Article Name; Costing, BOM,
+- Catalog: Category/folder, Master, Article Code hoặc Article Name; Costing, BOM,
   file đính kèm và Costing file import/export XLSX.
   Tìm theo Article Code đi đường nhanh GetData (xem mục "Đường nhanh tìm theo
-  Code" ở cuối file) rồi mới dự phòng bằng state machine DOM; Buyer Reference/
-  Article Name gõ tự do luôn đi DOM vì server chỉ lọc được theo Code.
+  Code" ở cuối file) rồi mới dự phòng bằng state machine DOM; Article Name gõ tự do luôn đi DOM vì server chỉ lọc được theo Code.
 - Catalog có workspace `Tạo Style` riêng cho Apparel. User phải quét/chọn một
   node đúng loại Group rồi mới Import form XLSX. Form gồm Type New/Copy, Style
   copy và các trường Style; Style copy có dropdown lấy Article Name từ Article
@@ -708,7 +707,7 @@ Các workflow riêng hiện có:
   tại data dir và tiếp tục dùng bản gần nhất khi offline. User không scan WFX,
   chọn file hoặc cập nhật thủ công. Workflow server tự tạo lại manifest khi CSV
   trên nhánh main đổi. Catalog chỉ gợi ý trong Category đang chọn: Article Code
-  theo code, Apparel theo Buyer Reference, category còn lại theo Article Name.
+  theo code, nội dung còn lại theo Article Name ở mọi Category.
   Costing lọc `Textiles/Fabric` + prefix F cho section Fabric và `Trims` +
   prefix T cho section Trim. Excel tạo dropdown theo cặp Code/Name và công thức
   lookup an toàn để Article Name đổi theo Article Code; khi chưa có cache vẫn
@@ -729,9 +728,9 @@ Các workflow riêng hiện có:
   danh sách bị cắt ở 20 phải báo tổng số (`total_codes`; `total_capped` khi
   server trả đủ 100 dòng). Mở một dòng bị lỗi thì vẽ lại đúng danh sách cũ và
   giữ đích Costing/BOM/File, không bắt tìm lại.
-- Khi user chọn một gợi ý từ Buyer Reference hoặc Article Name, UI phải lấy
+- Khi user chọn một gợi ý từ Article Name, UI phải lấy
   exact `Article Code` của chính dòng đó, chuyển filter sang Code và tìm bằng
-  code; không lọc lại Buyer Reference/Name khiến user phải chọn Article lần hai.
+  code; không lọc lại Name khiến user phải chọn Article lần hai.
   Nếu floating filter Code dạng contains vẫn render nhiều code gần giống, exact
   code duy nhất phải được mở trực tiếp.
 - Costing tuyệt đối không click `#colBodyType label span`, `#imgDeleteSection`,

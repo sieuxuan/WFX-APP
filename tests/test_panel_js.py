@@ -67,7 +67,7 @@ def test_the_panel_has_no_technical_log_view():
 
 
 def test_wires_all_catalog_actions():
-    # Catalog dùng Article Code và đổi Buyer Reference/Article Name theo category.
+    # Catalog dùng Article Code và Article Name chung một ô tìm cho mọi Category,
     # rồi Tìm (primary) · Costing · BOM · File.
     for action in [
         "refresh-folders",
@@ -792,8 +792,17 @@ def test_article_suggestion_selection_switches_to_exact_code():
     ]
     assert "row.dataset.articleCode" in click_block
     # Ô gộp tự nhận exact Code khớp thư viện; không được khóa kiểu tìm về
-    # "code" vì user sửa lại ô thành Buyer Reference sẽ tìm sai cột.
+    # "code" vì user sửa lại ô thành Article Name sẽ tìm sai cột.
     assert 'catalogKind = "code"' not in click_block
+
+
+def test_the_catalog_box_asks_for_a_code_or_a_name_in_every_category():
+    html = (
+        Path(__file__).resolve().parents[1] / "wfx_panel" / "ui" / "index.html"
+    ).read_text(encoding="utf-8")
+    assert 'placeholder="Article Code hoặc Article Name"' in html
+    assert "Article Code hoặc Buyer Reference" not in html
+    assert "Article Code hoặc Buyer Reference" not in JS
 
 
 def test_catalog_auto_prepare_is_opt_in_and_yields_to_user_actions():

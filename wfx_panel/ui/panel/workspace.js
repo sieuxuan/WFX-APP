@@ -44,7 +44,7 @@ function openModulePage(moduleId) {
   if (module.kind === "catalog") {
     catalogFolderEditorOpen = false;
     showCatalogSpace("search", { focus: false });
-    syncCatalogKind();
+    hideArticleSuggestions();
     hideCatalogResults();
     syncCatalogStepButtons();
     autoPrepareCatalog();

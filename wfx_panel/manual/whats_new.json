@@ -1,5 +1,31 @@
 [
   {
+    "version": "1.3.3",
+    "date": "2026-12-23",
+    "highlights": [
+      {
+        "title": "Catalog tìm Apparel theo Name",
+        "body": "Ô tìm Catalog nay dò Article Name (cột Name trên WFX) cho mọi Category, kể cả Apparel, thay cho Buyer Reference. Bạn chỉ cần gõ một phần của tên. Nếu mã Buyer Reference không nằm trong tên Style, hãy tìm bằng Article Code.",
+        "entry": "catalog-tim-style"
+      },
+      {
+        "title": "Khởi động cùng Windows mặc định tắt",
+        "body": "Các bản trước bật sẵn mục này. Sau khi cập nhật, ứng dụng tắt nó một lần; nếu vẫn muốn WFX Smart tự mở cùng Windows, hãy bật lại trong Cài đặt.",
+        "entry": "bat-dau-khoi-dong"
+      },
+      {
+        "title": "Báo sai mật khẩu nhanh hơn, tự xử lý phiên hết hạn",
+        "body": "Khi WFX báo sai thông tin đăng nhập, ứng dụng báo ngay thay vì chờ hết giờ. Khi phiên hết hạn lúc đang mở màn hoặc tìm kiếm, ứng dụng tự đóng thông báo, đăng nhập lại và chạy lại một lần.",
+        "entry": "bat-dau-dang-nhap"
+      },
+      {
+        "title": "Sale ASN chờ WFX đủ lâu hơn",
+        "body": "Khi tải Documents hoặc bấm Tiếp tục, ứng dụng chờ WFX trả dữ liệu và hiện lại bảng Order Details trước khi báo lỗi.",
+        "entry": "don-hang-sale-asn"
+      }
+    ]
+  },
+  {
     "version": "1.3.2",
     "date": "2026-12-19",
     "highlights": [
