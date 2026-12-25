@@ -1,8 +1,18 @@
 [
   {
     "version": "1.3.3",
-    "date": "2026-12-23",
+    "date": "2026-12-25",
     "highlights": [
+      {
+        "title": "Sale ASN gộp đúng Packing List khi WFX tách OC",
+        "body": "Docs nhận diện mã JLD, PUM và TW và kiểm tra cả PO lẫn Style. Với J.Lindeberg và PUMA, app đưa dòng có cả bốn chỉ số đóng gói bằng 0 về đúng nhóm khi có một bộ số liệu duy nhất. Từng màu và số lượng vẫn được giữ riêng.",
+        "entry": "don-hang-sale-asn-documents"
+      },
+      {
+        "title": "Tạo Sample hàng loạt từ Excel",
+        "body": "Trong Sample Order, chọn Tạo hàng loạt để tải mẫu trống hoặc lấy dữ liệu từ Sample cũ. Ứng dụng chuyển Division theo từng dòng và điền thông tin để bạn kiểm tra. Tự động Save Draft mặc định tắt.",
+        "entry": "don-hang-sample-tao-hang-loat"
+      },
       {
         "title": "Catalog tìm Apparel theo Name",
         "body": "Ô tìm Catalog nay dò Article Name (cột Name trên WFX) cho mọi Category, kể cả Apparel, thay cho Buyer Reference. Bạn chỉ cần gõ một phần của tên. Nếu mã Buyer Reference không nằm trong tên Style, hãy tìm bằng Article Code.",
