@@ -199,6 +199,9 @@ function bind() {
     });
   });
   bindInputValidationGroups();
+  $$("[data-sample-view]").forEach((button) =>
+    button.addEventListener("click", () => showSampleView(button.dataset.sampleView)));
+  $(".sample-bulk-autosave-input")?.addEventListener("change", renderSampleBulk);
   $$('[data-sale-asn-view]').forEach((button) =>
     button.addEventListener("click", () => showSaleAsnView(button.dataset.saleAsnView)));
   $$('[data-sale-asn-stage]').forEach((input) =>

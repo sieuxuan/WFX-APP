@@ -419,28 +419,38 @@ def _open_list_search_context(
             f"[MODULE SEARCH] {search_spec.module_name} chưa sẵn sàng; "
             "đang tự mở List...",
         )
-        previous_grids = (
-            _mark_grid_roots(page)
-            if search_spec.requires_floating_filter
-            else None
-        )
-        _click_module_menu_on_page(page, search_spec.module_name, xpath, log)
-        if search_spec.requires_floating_filter:
-            _show_module_floating_filter(
-                page,
-                log,
-                previous_grids,
-                module_name=search_spec.module_name,
-            )
-        frame, _context_field = _search_input_in_frames(
+        return _open_list_from_menu(page, search_spec, xpath, log)
+
+
+def _open_list_from_menu(
+    page: Page,
+    search_spec: ModuleSearchSpec,
+    xpath: str,
+    log: Callable[[str], None],
+) -> Frame:
+    """Bấm menu List đúng một lần rồi chờ grid và ô lọc sẵn sàng."""
+    previous_grids = (
+        _mark_grid_roots(page)
+        if search_spec.requires_floating_filter
+        else None
+    )
+    _click_module_menu_on_page(page, search_spec.module_name, xpath, log)
+    if search_spec.requires_floating_filter:
+        _show_module_floating_filter(
             page,
-            search_spec.context_field.selectors,
-            search_spec.context_field.aliases,
-            timeout_s=30,
-            scan_horizontal=search_spec.requires_floating_filter,
+            log,
+            previous_grids,
             module_name=search_spec.module_name,
         )
-        return frame
+    frame, _context_field = _search_input_in_frames(
+        page,
+        search_spec.context_field.selectors,
+        search_spec.context_field.aliases,
+        timeout_s=30,
+        scan_horizontal=search_spec.requires_floating_filter,
+        module_name=search_spec.module_name,
+    )
+    return frame
 
 
 _SEARCH_TARGET_ATTRIBUTE = "data-wfx-search-target"

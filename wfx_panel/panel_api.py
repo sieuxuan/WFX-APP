@@ -29,6 +29,7 @@ from wfx_panel.controllers import (
     OCController,
     ReportsController,
     SaleASNController,
+    SampleImportController,
     SearchRecentController,
     SessionController,
     SettingsController,
@@ -116,6 +117,7 @@ class PanelAPI:
         self._settings = SettingsController(self)
         self._jobs = JobsController(self)
         self._modules = ModulesController(self)
+        self._sample_import = SampleImportController(self)
         self._access = AccessController(self)
         self._session = SessionController(self)
         self._search_recent = SearchRecentController(self)
@@ -518,6 +520,18 @@ class PanelAPI:
 
     def open_sample_new(self) -> dict:
         return self._modules.open_sample_new()
+
+    def review_sample_import(self, file_path: str) -> dict:
+        return self._sample_import.review(file_path)
+
+    def clear_sample_import(self, review_token: str) -> dict:
+        return self._sample_import.clear(review_token)
+
+    def prepare_sample_order(self, review_token: str, index: int, auto_save: bool = False) -> dict:
+        return self._sample_import.prepare(review_token, index, boolean(auto_save))
+
+    def scan_sample_orders(self, buyer: str = "", style: str = "") -> dict:
+        return self._sample_import.scan_old_samples(buyer, style)
 
     def search_sale_asn(self, filter_kind: str, query: str) -> dict:
         return self._search_recent.remember(

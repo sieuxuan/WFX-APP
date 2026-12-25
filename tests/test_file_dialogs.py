@@ -17,6 +17,7 @@ CLAUDE.md nằm đúng ở phần chưa chạy:
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -139,6 +140,8 @@ def test_reveal_download_is_a_thin_pass_through(app, tmp_path):
         ("choose_sale_asn_import_file", (), "SALE_ASN_FILE_DIALOG_UNAVAILABLE"),
         ("choose_style_import_file", (), "STYLE_FILE_DIALOG_UNAVAILABLE"),
         ("download_style_template", (), "STYLE_FILE_DIALOG_UNAVAILABLE"),
+        ("choose_sample_import_file", (), "SAMPLE_FILE_DIALOG_UNAVAILABLE"),
+        ("download_sample_template", (), "SAMPLE_FILE_DIALOG_UNAVAILABLE"),
         ("download_oc_template", (), "OC_FILE_DIALOG_UNAVAILABLE"),
         ("download_sale_asn_template", (), "SALE_ASN_FILE_DIALOG_UNAVAILABLE"),
         (
@@ -176,6 +179,8 @@ def test_every_dialog_reports_a_missing_window_instead_of_crashing(
         ("choose_sale_asn_import_file", (), "SALE_ASN_FILE_DIALOG_FAILED"),
         ("choose_style_import_file", (), "STYLE_FILE_DIALOG_FAILED"),
         ("download_style_template", (), "STYLE_FILE_DIALOG_FAILED"),
+        ("choose_sample_import_file", (), "SAMPLE_FILE_DIALOG_FAILED"),
+        ("download_sample_template", (), "SAMPLE_FILE_DIALOG_FAILED"),
         ("download_oc_template", (), "OC_FILE_DIALOG_FAILED"),
         ("download_sale_asn_template", (), "SALE_ASN_FILE_DIALOG_FAILED"),
         ("save_sale_asn_continue_template", ([],), "SALE_ASN_FILE_DIALOG_FAILED"),
@@ -210,6 +215,8 @@ def test_every_dialog_reports_a_native_failure(app, method, args, code):
         ("choose_sale_asn_import_file", (), "SALE_ASN_FILE_DIALOG_CANCELLED"),
         ("choose_style_import_file", (), "STYLE_FILE_DIALOG_CANCELLED"),
         ("download_style_template", (), "STYLE_FILE_DIALOG_CANCELLED"),
+        ("choose_sample_import_file", (), "SAMPLE_FILE_DIALOG_CANCELLED"),
+        ("download_sample_template", (), "SAMPLE_FILE_DIALOG_CANCELLED"),
         ("download_oc_template", (), "OC_FILE_DIALOG_CANCELLED"),
         ("download_sale_asn_template", (), "SALE_ASN_FILE_DIALOG_CANCELLED"),
         ("save_sale_asn_continue_template", ([],), "SALE_ASN_FILE_DIALOG_CANCELLED"),
@@ -928,3 +935,35 @@ def test_the_print_dialog_is_false_without_a_core_webview(monkeypatch):
 
 def test_the_print_dialog_never_raises_when_the_bindings_are_missing():
     assert app_helpers._show_webview2_print_dialog(object()) is False
+
+
+def test_the_sample_form_asks_where_to_save_before_reading_old_samples(
+    app, tmp_path, monkeypatch
+):
+    steps = []
+    target = tmp_path / "sample.xlsx"
+    app.window = Window(selection=[str(target)])
+    ask = app.window.create_file_dialog
+    app.window.create_file_dialog = lambda *a, **k: (steps.append("ask"), ask(*a, **k))[1]
+    app.focus_automation_browser = lambda: steps.append("focus")
+    app.api = SimpleNamespace(
+        scan_sample_orders=lambda buyer, style: (
+            steps.append((buyer, style)), {"ok": True, "message": "Đã lấy 1 Style."}
+        )[1],
+        _sample_import=SimpleNamespace(take_old_rows=lambda: [{"style_code": "SWV1"}]),
+    )
+    written = []
+    monkeypatch.setattr(
+        app_dialogs, "write_sample_template",
+        lambda path, rows: (written.extend(rows), path)[1],
+    )
+    controller = _controller(app)
+    monkeypatch.setattr(controller, "_handle_downloaded_excel", lambda _path: None)
+
+    result = controller.download_sample_template("J.LINDEBERG", "")
+    blank = controller.download_sample_template()
+
+    assert result["code"] == blank["code"] == "SAMPLE_TEMPLATE_EXPORTED"
+    assert steps == ["ask", "focus", ("J.LINDEBERG", ""), "ask"]
+    assert written == [{"style_code": "SWV1"}]
+    assert result["row_count"] == 1 and blank["row_count"] == 0

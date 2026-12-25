@@ -510,6 +510,38 @@
           }
         },
         {
+          "id": "don-hang-sample-tao-hang-loat",
+          "title": "Tạo Sample hàng loạt",
+          "summary": "Tạo nhiều Sample Order từ Excel, đúng Division của từng dòng.",
+          "file": "05-don-hang/sample-tao-hang-loat.md",
+          "keywords": ["sample order", "3d", "định mức", "pattern", "excel", "division", "save draft"],
+          "covers": {
+            "actions": [
+              "sample-bulk-prefill",
+              "sample-bulk-template",
+              "sample-bulk-import",
+              "sample-bulk-run",
+              "sample-bulk-skip",
+              "sample-bulk-close"
+            ],
+            "errors": [
+              "SAMPLE_FILE_INVALID",
+              "SAMPLE_FILE_VALIDATION_FAILED",
+              "SAMPLE_FILE_EMPTY",
+              "SAMPLE_IMPORT_EXPIRED",
+              "SAMPLE_DIVISION_MISMATCH",
+              "SAMPLE_CREATE_STYLE_NOT_FOUND",
+              "SAMPLE_OPTION_NOT_FOUND",
+              "SAMPLE_VALIDATION_FAILED",
+              "SAMPLE_FIELD_NOT_CONFIRMED",
+              "SAMPLE_SAVE_REFUSED",
+              "SAMPLE_SAVE_UNCONFIRMED",
+              "SAMPLE_PREPARE_FAILED",
+              "SAMPLE_LIST_READ_FAILED"
+            ]
+          }
+        },
+        {
           "id": "don-hang-sample-file",
           "title": "Kiểm tra file Sample",
           "summary": "Tìm Sample rồi xem các file có thể tải.",

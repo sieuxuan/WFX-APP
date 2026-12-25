@@ -576,41 +576,94 @@
         </div>
 
         <div class="special-module-workspace" data-module-view="sample" hidden>
-          <div class="workflow-choice-grid">
-            <button type="button" class="workflow-choice" data-module-action="sample-list">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6V4Z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-              <span><strong>Sample Order</strong><small>Mở danh sách, bật ô lọc</small></span>
+          <div class="catalog-space-switch sale-asn-view-tabs" role="tablist" aria-label="Chức năng Sample Order">
+            <button type="button" data-sample-view="lookup" role="tab" aria-selected="true" tabindex="0">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg>
+              <span><strong>Tra cứu</strong><small>Tìm, xem file</small></span>
             </button>
-            <button type="button" class="workflow-choice" data-module-action="sample-new">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              <span><strong>New</strong><small>Tạo Sample Order mới</small></span>
+            <button type="button" data-sample-view="bulk" role="tab" aria-selected="false" tabindex="-1">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M12 8v8M8 12h8"/></svg>
+              <span><strong>Tạo hàng loạt</strong><small>Từ file Excel</small></span>
             </button>
           </div>
-          <div class="module-search-block">
-            <div class="module-multi-filter-grid" aria-label="Điều kiện tìm Sample">
-              <label class="module-multi-filter-field"><span>Sample Order No.</span><input class="sample-no-query" type="text" autocomplete="off" aria-label="Sample Order No." /></label>
-              <label class="module-multi-filter-field"><span>Style</span><input class="sample-style-query" type="text" autocomplete="off" aria-label="Style" /></label>
-              <label class="module-multi-filter-field"><span>Created By</span><input class="sample-created-by-query" type="text" autocomplete="off" aria-label="Created By" /></label>
-              <label class="module-multi-filter-field"><span>Buyer</span><input class="sample-buyer-query" type="text" autocomplete="off" aria-label="Buyer" /></label>
+          <div class="sample-pane" data-sample-pane="lookup">
+            <div class="workflow-choice-grid">
+              <button type="button" class="workflow-choice" data-module-action="sample-list">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6V4Z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+                <span><strong>Sample Order</strong><small>Mở danh sách, bật ô lọc</small></span>
+              </button>
+              <button type="button" class="workflow-choice" data-module-action="sample-new">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span><strong>New</strong><small>Tạo Sample Order mới</small></span>
+              </button>
             </div>
-            <button type="button" class="special-primary-button module-multi-search-button" data-module-action="sample-search" data-validation-group="sample" disabled>Tìm</button>
-            <button type="button" class="sample-check-file-button module-multi-search-button" data-module-action="sample-check-file" data-validation-group="sample" disabled>Xem file đính kèm</button>
-            <small class="module-validation-hint" data-validation-hint="sample">Nhập ít nhất một điều kiện.</small>
-            <button type="button" class="module-clear-filters-button" data-clear-group="sample" hidden>Xóa điều kiện</button>
-            <div class="search-recent" data-recent-group="sample" hidden>
-              <span class="search-recent-label">Gần đây</span>
-              <div class="search-recent-list" role="group" aria-label="Tìm gần đây"></div>
-            </div>
-            <section class="sample-file-results" aria-live="polite" hidden>
-              <div class="catalog-results-heading">
-                <strong class="sample-file-results-title">Kết quả</strong>
-                <span class="sample-file-results-count"></span>
+            <div class="module-search-block">
+              <div class="module-multi-filter-grid" aria-label="Điều kiện tìm Sample">
+                <label class="module-multi-filter-field"><span>Sample Order No.</span><input class="sample-no-query" type="text" autocomplete="off" aria-label="Sample Order No." /></label>
+                <label class="module-multi-filter-field"><span>Style</span><input class="sample-style-query" type="text" autocomplete="off" aria-label="Style" /></label>
+                <label class="module-multi-filter-field"><span>Created By</span><input class="sample-created-by-query" type="text" autocomplete="off" aria-label="Created By" /></label>
+                <label class="module-multi-filter-field"><span>Buyer</span><input class="sample-buyer-query" type="text" autocomplete="off" aria-label="Buyer" /></label>
               </div>
-              <button type="button" class="module-clear-filters-button sample-file-results-back" hidden>← Chọn Sample khác</button>
-              <p class="catalog-results-note sample-file-results-note" hidden></p>
-              <div class="sample-file-results-list" role="listbox" aria-label="Kết quả file Sample"></div>
-            </section>
+              <button type="button" class="special-primary-button module-multi-search-button" data-module-action="sample-search" data-validation-group="sample" disabled>Tìm</button>
+              <button type="button" class="sample-check-file-button module-multi-search-button" data-module-action="sample-check-file" data-validation-group="sample" disabled>Xem file đính kèm</button>
+              <small class="module-validation-hint" data-validation-hint="sample">Nhập ít nhất một điều kiện.</small>
+              <button type="button" class="module-clear-filters-button" data-clear-group="sample" hidden>Xóa điều kiện</button>
+              <div class="search-recent" data-recent-group="sample" hidden>
+                <span class="search-recent-label">Gần đây</span>
+                <div class="search-recent-list" role="group" aria-label="Tìm gần đây"></div>
+              </div>
+              <section class="sample-file-results" aria-live="polite" hidden>
+                <div class="catalog-results-heading">
+                  <strong class="sample-file-results-title">Kết quả</strong>
+                  <span class="sample-file-results-count"></span>
+                </div>
+                <button type="button" class="module-clear-filters-button sample-file-results-back" hidden>← Chọn Sample khác</button>
+                <p class="catalog-results-note sample-file-results-note" hidden></p>
+                <div class="sample-file-results-list" role="listbox" aria-label="Kết quả file Sample"></div>
+              </section>
+            </div>
           </div>
+          <section class="catalog-style-card" data-sample-pane="bulk" aria-labelledby="sample-bulk-title" hidden>
+            <div class="catalog-costing-heading">
+              <strong id="sample-bulk-title">Tạo Sample Order</strong>
+              <label class="catalog-style-autosave sample-bulk-autosave toggle-row" data-tooltip="Bật để app bấm Save Draft sau khi điền xong từng Sample">
+                <span>Tự động Save Draft</span>
+                <input class="sample-bulk-autosave-input" type="checkbox" />
+                <i aria-hidden="true"></i>
+              </label>
+            </div>
+            <div class="sample-bulk-setup">
+              <div class="module-multi-filter-grid" aria-label="Lấy form từ Sample cũ">
+                <label class="module-multi-filter-field"><span>Buyer</span><input class="sample-bulk-buyer" type="text" autocomplete="off" aria-label="Buyer của Sample cũ" /></label>
+                <label class="module-multi-filter-field"><span>Style</span><input class="sample-bulk-style" type="text" autocomplete="off" aria-label="Style của Sample cũ" /></label>
+              </div>
+              <button type="button" class="sample-check-file-button module-multi-search-button" data-module-action="sample-bulk-prefill" data-validation-group="sample-bulk" disabled>Tải form từ Sample cũ</button>
+              <small class="module-validation-hint" data-validation-hint="sample-bulk">Nhập Buyer hoặc Style để app điền sẵn form từ Sample cũ.</small>
+              <div class="catalog-style-file-actions">
+                <button type="button" data-module-action="sample-bulk-template">Tải form trống</button>
+                <button type="button" class="catalog-primary-action" data-module-action="sample-bulk-import">Chọn file Excel</button>
+              </div>
+            </div>
+            <div class="catalog-style-review sample-bulk-review" hidden>
+              <div class="catalog-costing-plan-heading catalog-style-review-heading">
+                <span>
+                  <strong class="sample-bulk-progress" role="status"></strong>
+                  <small class="catalog-style-review-file sample-bulk-file" data-tooltip-clipped></small>
+                </span>
+                <button type="button" data-module-action="sample-bulk-close" data-tooltip="Đóng danh sách" aria-label="Đóng danh sách Tạo Sample"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+              </div>
+              <div class="catalog-style-row-summary sample-bulk-summary"></div>
+              <p class="catalog-style-instruction sample-bulk-instruction" role="status" hidden></p>
+              <div class="catalog-style-row-actions">
+                <button type="button" class="catalog-style-prepare" data-module-action="sample-bulk-run">Điền Sample này</button>
+                <button type="button" class="sample-bulk-skip" data-module-action="sample-bulk-skip" hidden>Bỏ qua</button>
+              </div>
+              <details class="catalog-style-skipped sample-bulk-skipped" hidden>
+                <summary></summary>
+                <ul></ul>
+              </details>
+            </div>
+          </section>
         </div>
 
         <div class="special-module-workspace" data-module-view="sale_asn" hidden>
@@ -1355,6 +1408,7 @@
   <script src="panel/workspace.js?v=20261102-1"></script>
   <script src="panel/oc.js?v=20261102-1"></script>
   <script src="panel/sale_asn.js?v=20261102-1"></script>
+  <script src="panel/sample_bulk.js?v=20261223-1"></script>
             <button class="clear-history-button" type="button">Xóa lịch sử</button>
   <script src="panel/forms.js?v=20261102-1"></script>
   <script src="panel/gdn.js?v=20261102-1"></script>

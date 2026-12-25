@@ -334,7 +334,7 @@ const MODULE_RUN_METHODS = new Set([
   "prepare_gdn_cancel", "run_gdn_cancel",
   "clear_catalog_costing_dependencies",
   "review_catalog_style_import", "prepare_catalog_style_row",
-  "download_style_template",
+  "download_style_template", "prepare_sample_order",
 ]);
 const BUSY_MESSAGES = {
   export_gmpo: "Đang xuất Order Details từ tab GMPO…",
@@ -364,6 +364,9 @@ const BUSY_MESSAGES = {
   review_catalog_style_import: "Đang kiểm tra file Tạo Style…",
   prepare_catalog_style_row: "Đang chuẩn bị Style theo chế độ Save đã chọn…",
   download_style_template: "Đang tạo form Tạo Style…",
+  download_sample_template: "Đang tạo form Tạo Sample…",
+  review_sample_import: "Đang kiểm tra file Tạo Sample…",
+  prepare_sample_order: "Đang điền Sample Order trên WFX…",
   open_sale_asn_new: "Đang mở Sale ASN mới…",
   scan_sale_asn_buyers: "Đang quét Buyer từ WFX…",
   scan_sale_asn_order_details: "Đang đọc PO trên Sale ASN đang mở…",
@@ -445,6 +448,9 @@ const JOB_METHOD_LABELS = {
   clear_catalog_costing_dependencies: "Clear All Dependency",
   review_catalog_style_import: "Kiểm tra file Tạo Style",
   prepare_catalog_style_row: "Chuẩn bị Style",
+  review_sample_import: "Kiểm tra file Tạo Sample",
+  prepare_sample_order: "Tạo Sample hàng loạt",
+  scan_sample_orders: "Lấy form từ Sample cũ",
   clear_catalog_style_import: "Hủy Tạo Style",
   sync_reference_data: "Đồng bộ Article và Style",
   publish_reference_data: "Publish Article và Style",

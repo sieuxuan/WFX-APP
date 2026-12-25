@@ -29,7 +29,7 @@ Bản đồ nhanh — bốn tầng, phụ thuộc chỉ đi một chiều từ t
 - `wfx_panel/controllers/` — một file cho mỗi màn nghiệp vụ: `catalog`,
   `catalog_folders`, `catalog_style`, `catalog_files`, `costing`,
   `costing_options`, `oc`, `sale_asn`, `inventory` (RMPO + GRN), `modules`
-  (List/New/Search dùng chung + GDN), `reports`, `finance`, `directory`,
+  (List/New/Search dùng chung + GDN), `sample_import`, `reports`, `finance`, `directory`,
   `session`, `access`, `settings`, `jobs`. Mỗi controller sở hữu state nghiệp
   vụ của nó và mượn hạ tầng qua tham chiếu `panel`.
 - `wfx_panel/run_engine.py` — engine chạy một flow: khóa, hủy theo checkpoint,
@@ -41,7 +41,7 @@ Bản đồ nhanh — bốn tầng, phụ thuộc chỉ đi một chiều từ t
   method JavaScript gọi phải tồn tại trên `PanelAPI` hoặc `PanelApp`. Một
   delegator bị sót không làm test nào khác đỏ.
 - `wfx_panel/workbooks/` — `costing`, `oc`, `asn`, `sale_asn`, `style`,
-  `costing_planner`. Python thuần, không chạm Playwright: đây là nơi test được
+  `sample`, `costing_planner`. Python thuần, không chạm Playwright: đây là nơi test được
   toàn bộ luật file Excel mà không cần Chrome.
 - `wfx_panel/stores/` — `article_library`, `style_options`, `reference_sync`,
   `report_parameters`, `sale_asn_buyers`: dữ liệu sống lâu hơn một phiên.
@@ -53,7 +53,7 @@ Bản đồ nhanh — bốn tầng, phụ thuộc chỉ đi một chiều từ t
   Win32.
 - `wfx_panel/prefs.py` + `wfx_panel/secret.py` — settings và mật khẩu (DPAPI).
   Cache cây folder/option Costing nằm ở `wfx_panel/stores/panel_cache.py`.
-- `wfx_panel/ui/panel/` — panel.js đã tách thành 17 script cổ điển chia chung
+- `wfx_panel/ui/panel/` — panel.js đã tách thành 18 script cổ điển chia chung
   global scope, nạp theo đúng thứ tự `index.html` khai báo. Hoisting chỉ còn
   trong từng file, nên khai báo top-level KHÔNG được đọc hàm của file nạp sau;
   bảng tra nằm ở `module_actions.js`, nạp áp chót trước `bootstrap.js`.
@@ -861,6 +861,51 @@ Các workflow riêng hiện có:
   đã đổi, gộp `current_division` vào kết quả cuối và báo `Đã tự chuyển sang
   Division …`. Đổi không được thì dừng, không tìm ở Division sai;
   `CHROME_CLOSED`/`NOT_LOGGED_IN` giữ nguyên để run engine tự retry.
+- Tạo Sample hàng loạt (thẻ `Tạo hàng loạt` trong module Sample Order):
+  `workbooks/sample.py` (form 19 cột, kiểm tra tại máy),
+  `automation/bulk_sample/` (điền form), `controllers/sample_import.py` (token
+  30 phút, Division, chống lưu hai lần). Các dòng cùng Division + Style Code +
+  Sample Type là một Sample Order. Không suy Division từ mã Style.
+  Đo trên WFX thật (23/12/2026):
+  - Form New là `WFXSR.aspx?SampleStage=Sampling&GUID=…`, KHÔNG có `Action=New`;
+    Sample đã có thì URL mang `SRMainID=`. `open_sample_new` và flow này dùng
+    chung `_open_sample_form`: document mới, có `#txtArticleCode`.
+  - Bấm New mở trang tạm `Action=New` khoảng 2 giây (trông y hệt form) rồi mới
+    chuyển sang URL thật; không được nhận trang tạm. Đổi Division xong, frame
+    `body` đứng ở `wfx_BaseSetting.aspx` 1–3 giây rồi tự mở lại trang vừa dùng,
+    nên phải chờ `_wait_division_page_left` trước khi bấm menu. Catalog và GDN
+    Search giữ nguyên URL BaseSetting: nhận diện trang chuyển tiếp bằng script
+    `window.location.href=…`, không chờ URL đổi.
+  - Copy Style có thể không mang theo Product Group/Sub Category (gặp ở KNIT):
+    khi đó lấy từ file, `TOP-TEE` của Sample List là `TOP - TEE` trên form; WFX
+    đã tự điền thì giữ nguyên. Sample Type có `ChargeableToBuyer = Yes` (ONEILL,
+    J.LINDEBERG) bắt buộc Chargeable Price; chỉ lấy từ file, không tự đặt giá và
+    không kế thừa dòng trên.
+  - Mỗi Sample: `align_division` → mở New → `ExecutionDivisionCode` phải bằng
+    `DIVISIONS[key]["folder_id"]`, khác thì `SAMPLE_DIVISION_MISMATCH` và chưa
+    điền gì. Tìm Style bằng Buyer Style Ref trong file, rồi trong Article
+    Library, rồi chính Style Code; chỉ nhận dòng có Style Code đúng tuyệt đối.
+    WFX tìm kiểu chứa chuỗi trên Buyer Style Ref; gõ Style Code trả 0 dòng, và
+    một mã có thể trả nhiều Style (`BSJ215` ra ba Style Code).
+  - Chỉ dùng menu More → `Copy Style` (`mnuCopyStyleForSWN`). `ArticleID` phải
+    bằng StyleID vừa chọn: ID `-1`/`0` mà Save là WFX tạo Style mới.
+  - Invoicing Company chỉ có option sau khi đã thêm Sample Type. Cột Qty sinh
+    theo Size; Qty và ngày ghi bằng `$(grid).UpdateCell` của WFX.
+  Trước khi lưu phải đọc lại toàn bộ form so với file rồi gọi `ValidateSRData`
+  của WFX (chỉ kiểm tra, không ghi). `Tự động Save Draft` mặc định tắt mỗi lần
+  mở app; bật thì bấm Save Draft đúng một lần trong `cancellation_deferred()` và
+  chạy liền tới hết danh sách, dừng ở lỗi đầu tiên. Không bao giờ bấm Confirm.
+  Kết quả lưu đọc từ câu trả lời `MethodName=SaveData` của chính form; không đọc
+  được thì `SAMPLE_SAVE_UNCONFIRMED`, khóa cả danh sách, không chạy lại.
+  Đo bằng một bản nháp thật: WFX trả `[{"SRMainID":"…","errorMsg":""}]` trong
+  khoảng 4 giây rồi frame chuyển sang Sample List; bản nháp có Status `Saved` và
+  CHƯA có Sample Order No., nên tìm lại theo Style. `Tải form từ Sample cũ` bỏ
+  qua bản nháp vì chưa rõ Division và báo số Style bị bỏ qua, không đoán.
+  `confirm` của WFX trong lúc điền luôn trả lời Hủy. `prepare_sample_order`
+  không được vào `LOGIN_EXPIRED_RETRY_METHODS`. `Tải form từ Sample cũ` lọc
+  Sample List rồi đọc chính response `GetData` của trang (tối đa 100 dòng), lấy
+  Sample mới nhất của mỗi Style; Sample Type và ngày để trống. Toast chỉ hiện
+  khi có Sample cần xử lý hoặc đã xong Sample cuối.
 - Sale ASN: List + Floating Filter, tìm theo Invoice No./Buyer Order Ref/OC
   No., New từ Excel, và tải Documents. Workspace có đúng MỘT tầng tab gồm
   `Tạo mới` (mặc định) và `Tra cứu`. Khi import với Buyer exact `ONEILL` (không phân biệt hoa/thường,

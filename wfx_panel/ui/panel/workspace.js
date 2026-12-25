@@ -73,6 +73,7 @@ function openModulePage(moduleId) {
     // Danh sách file của lượt trước trỏ vào Sample cũ; giữ lại sẽ mời người
     // dùng tải nhầm file.
     hideSampleFileResults();
+    showSampleView(sampleBulk ? "bulk" : "lookup", { focus: false });
   } else if (module.kind === "supplier_invoice") {
     // Cancel là thao tác phá hủy: không để lại danh sách chọn của lượt trước.
     hideSupplierInvoiceCancelResults();
