@@ -70,6 +70,14 @@ async function getRelease(env, ctx) {
   if (cached) return cached;
 
   const repo = env.GITHUB_REPOSITORY || "sieuxuan/WFX-APP";
+  const body = (await releaseFromApi(repo)) || (await releaseFromRedirect(repo));
+  if (!body) return fail(502, "Chưa đọc được bản phát hành từ GitHub. Thử lại sau ít phút.");
+  const response = json(body, { "Cache-Control": `public, max-age=${RELEASE_CACHE_SECONDS}` });
+  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
+async function releaseFromApi(repo) {
   const upstream = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
     headers: {
       Accept: "application/vnd.github+json",
@@ -78,8 +86,8 @@ async function getRelease(env, ctx) {
     },
   });
   if (!upstream.ok) {
-    console.error("github release", upstream.status);
-    return fail(502, "Chưa đọc được bản phát hành từ GitHub. Thử lại sau ít phút.");
+    console.warn("github release api", upstream.status);
+    return null;
   }
   const releases = (await upstream.json()).filter((r) => !r.draft && !r.prerelease);
   const pick = (release, pattern) => {
@@ -87,9 +95,9 @@ async function getRelease(env, ctx) {
     return asset ? { name: asset.name, url: asset.browser_download_url, size: asset.size } : null;
   };
   const latest = releases.find((r) => pick(r, SETUP_ASSET) || pick(r, PORTABLE_ASSET));
-  if (!latest) return fail(404, "Chưa có bản phát hành nào.");
+  if (!latest) return null;
 
-  const body = {
+  return {
     ok: true,
     version: String(latest.tag_name || "").replace(/^v/i, ""),
     published_at: latest.published_at,
@@ -105,9 +113,48 @@ async function getRelease(env, ctx) {
         html_url: r.html_url,
       })),
   };
-  const response = json(body, { "Cache-Control": `public, max-age=${RELEASE_CACHE_SECONDS}` });
-  ctx.waitUntil(cache.put(cacheKey, response.clone()));
-  return response;
+}
+
+// API GitHub ẩn danh giới hạn lượt gọi theo IP, mà Worker dùng IP chung của
+// Cloudflare nên thường nhận 403. Trang releases/latest không bị giới hạn đó:
+// nó chuyển hướng tới tag mới nhất, còn tên file do release.yml đặt cố định.
+async function releaseFromRedirect(repo) {
+  const base = `https://github.com/${repo}/releases`;
+  const headers = { "User-Agent": "wfx-smart-site" };
+  const upstream = await fetch(`${base}/latest`, { method: "HEAD", redirect: "manual", headers });
+  const tag = /\/releases\/tag\/v(\d+\.\d+\.\d+)$/.exec(upstream.headers.get("Location") || "");
+  if (!tag) {
+    console.error("github release redirect", upstream.status);
+    return null;
+  }
+  const version = tag[1];
+  const asset = async (name) => {
+    const url = `${base}/download/v${version}/${name}`;
+    const response = await fetch(url, { method: "HEAD", headers });
+    if (!response.ok) {
+      console.error("github release asset", name, response.status);
+      return null;
+    }
+    return {
+      file: { name, url, size: Number(response.headers.get("Content-Length")) || 0 },
+      modified: response.headers.get("Last-Modified"),
+    };
+  };
+  const [setup, portable] = await Promise.all([
+    asset(`WFX-Smart-Setup-v${version}.exe`),
+    asset(`WFX-Smart-v${version}-win64.zip`),
+  ]);
+  const found = setup || portable;
+  if (!found) return null;
+  return {
+    ok: true,
+    version,
+    published_at: new Date(found.modified || Date.now()).toISOString(),
+    html_url: `${base}/tag/v${version}`,
+    setup: setup && setup.file,
+    portable: portable && portable.file,
+    previous: [],
+  };
 }
 
 /* ---------------- Đề xuất ---------------- */
