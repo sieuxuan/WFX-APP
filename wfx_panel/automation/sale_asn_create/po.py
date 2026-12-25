@@ -989,7 +989,18 @@ def _auto_add_po(
         excluded = {tuple(identity) for identity in row.get("_used_line_selections", ())}
         if excluded:
             last = [candidate for candidate in last if _selection_identity(candidate) not in excluded]
-        if "style" in active_fields and wanted_style:
+        if row.get("_require_style"):
+            # Không chọn nhanh theo PO/Qty khi cùng PO có nhiều Style.
+            if "style" not in active_fields and "style" in enabled and any(
+                not _fold(item.get("style_no")) for item in last
+            ):
+                continue
+            last = [
+                item for item in last
+                if _order_style_matches(wanted_style, _fold(item.get("style_no")))
+                or ("style" in active_fields and wanted_style and not _fold(item.get("style_no")))
+            ]
+        elif "style" in active_fields and wanted_style:
             last = [
                 item for item in last
                 if not (style := _fold(item.get("style_no"))) or _order_style_matches(wanted_style, style)

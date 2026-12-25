@@ -29,6 +29,8 @@ Module có đúng hai thẻ. `Tạo mới` là thẻ mặc định và là nơi 
    giống nhau; không dùng dòng chỉ có Qty trong trường hợp cần giữ giá riêng.
 6. Bấm `Chọn file & kiểm tra`.
 7. Kiểm tra Invoice No., số PO, số Style và các dữ liệu cần điền trong thẻ review.
+   Với J.LINDEBERG, PUMA và TRUEWERK, app kiểm tra cả PO và Style khi tự chọn
+   đơn và điền Order Details, kể cả khi WFX chỉ trả về một dòng.
    Từ lúc này, ô Buyer, nút chọn file và `Tùy chọn nâng cao` thu lại thành một
    dòng gọn ở trên cùng ghi Buyer và tên file. Bấm `Đổi` trên dòng đó để quay về
    chọn Buyer/file khác.
@@ -314,7 +316,10 @@ Delivery Terms theo mode đó:
 > [!meo]
 > Packing List J.Lindeberg có header `JL PO#` tự gộp dọc Net Wt, Gross Wt, No of
 > Carton và CBM cho các dòng liền nhau cùng PO + Style khi số liệu giống nhau.
-> Packing List CORPORATE OFFICE - TRUEWERK tự gộp bốn cột tương ứng của dòng PO và
+> Khi WFX tách OC trong cùng một dải PO liên tục, dòng có cả bốn số bằng 0
+> được xếp sau các dòng cùng Style nếu chỉ có một bộ số liệu đầy đủ.
+> PUMA dùng cùng quy tắc khi có đủ cột PO, Style và bốn chỉ số đóng gói.
+> Packing List CORPORATE OFFICE - TRUEWERK chỉ gộp khi cùng Style ở dòng PO và
 > `ADD`/`- ADD` liền nhau khi mỗi cột chỉ có một số khác 0, rồi đưa số đó lên ô đầu
 > vùng gộp. Buyer khác, gồm cả BIRDDOGS, không dùng hai quy tắc gộp đặc biệt này.
 

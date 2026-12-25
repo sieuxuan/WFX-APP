@@ -81,7 +81,11 @@ _MARK_ORDER_GRID_CELL_JS = r"""spec => {
     };
     const wanted = poKey(spec.po_no);
     const wantedStyle = fold(spec.style_no);
-    const rows = [...table.querySelectorAll('tr.trContent')];
+    const rowMatchesStyle = row => matchesStyle(wantedStyle, fold(cellText(row.querySelector(
+        'td#colStyle, td#colStyleNo, td#colBuyerStyleRef, td[id*="Style"]'
+    ))));
+    const rows = [...table.querySelectorAll('tr.trContent')]
+        .filter(row => !spec.require_style || rowMatchesStyle(row));
     const rowPoKey = row => poKey(cellText(row.querySelector('#colOrderRefNum')));
     let poCandidates = rows.filter(row =>
         rowPoKey(row) === wanted
@@ -91,13 +95,8 @@ _MARK_ORDER_GRID_CELL_JS = r"""spec => {
             rowPoKey(row) === `${wanted} add`
         );
     }
-    let candidates = poCandidates.length > 1 && wantedStyle
-        ? poCandidates.filter(row => {
-            const styleCell = row.querySelector(
-                'td#colStyle, td#colStyleNo, td#colBuyerStyleRef, td[id*="Style"]'
-            );
-            return matchesStyle(wantedStyle, fold(cellText(styleCell)));
-        })
+    let candidates = !spec.require_style && poCandidates.length > 1 && wantedStyle
+        ? poCandidates.filter(rowMatchesStyle)
         : poCandidates;
     if (spec.row_id) candidates = candidates.filter(row => row.id === spec.row_id);
     if (spec.first_match && candidates.length > 1) {
@@ -269,6 +268,7 @@ def _set_order_grid_cell(
     *,
     allow_add: bool = False,
     first_match: bool = False,
+    require_style: bool = False,
     row_id: str = "",
     exact_text: bool = False,
 ) -> None:
@@ -285,6 +285,7 @@ def _set_order_grid_cell(
                 "column_id": column_id,
                 **({"allow_add": True} if allow_add else {}),
                 **({"first_match": True} if first_match else {}),
+                **({"require_style": True} if require_style else {}),
                 **({"row_id": row_id} if row_id else {}),
             },
         )
@@ -311,7 +312,7 @@ def _order_row_is_present(
     present: set[str | tuple[str, str]],
 ) -> bool:
     po_key, style_key = _order_row_identity(row)
-    if (po_key, style_key) in present or po_key in present:
+    if (po_key, style_key) in present or (not row.get("_require_style") and po_key in present):
         return True
     if not style_key:
         return any(
@@ -789,7 +790,9 @@ def _fill_order_cargo_ready_dates(
         if not matches:
             # PO hậu tố ADD kế thừa ngày của PO gốc nếu file không ghi ngày riêng.
             matches = [item for item in dates if item[0] == po_key.removesuffix(" add")]
-        if len(matches) > 1 and style_key:
+        if rows and rows[0].get("_require_style"):
+            matches = [item for item in matches if _order_style_matches(item[1], style_key)]
+        elif len(matches) > 1 and style_key:
             matches = [item for item in matches if not item[1] or _order_style_matches(item[1], style_key)]
         specific_dates = {item[2] for item in matches}
         with _filling_cell(marked, "Cargo Ready Date"):
@@ -899,6 +902,7 @@ def _fill_order_details(
                     value,
                     allow_add=f"{_po_key(row.get('po_no'))} add" not in separate_pos,
                     first_match=True,
+                    **({"require_style": True} if row.get("_require_style") else {}),
                     **({"exact_text": True} if exact_text else {}),
                     **({"row_id": str(targets[int(row["source_row"])][0]["row_id"])}
                        if int(row.get("source_row") or 0) in targets else {}),

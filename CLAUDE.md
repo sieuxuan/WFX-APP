@@ -1042,6 +1042,8 @@ Các workflow riêng hiện có:
   cả đang trống hoặc đã chọn Buyer — phải reload chính frame `WFXSalesASN.aspx`
   rồi mới chọn Buyer để không dùng datasource PO stale.
   Các PO trước dùng
+  Với J.LINDEBERG, PUMA và TRUEWERK (CORPORATE OFFICE - TRUEWERK), luôn
+  kiểm tra cả PO và Style khi tự chọn PO và ghi Order Details dù chỉ có một dòng.
   `Add & Continue`; ở PO cuối phải giữ checkbox đang chọn và click đúng link
   `OK` bên trong cell action để WFX vừa add PO cuối vừa đóng popup. Không click
   theo tọa độ/viewport: Search, Add và action popup phải hoạt động khi WFX bị
@@ -1156,7 +1158,10 @@ Các workflow riêng hiện có:
   Chỉ áp dụng cho sheet lấy từ Buyer Invoice và bỏ qua sheet có công thức.
   Với Packing List J.Lindeberg (nhận diện bằng header `JL PO#`), gộp dọc Net Wt,
   Gross Wt, No of Carton và CBM cho các dòng liền nhau có cùng JL PO# + Style No;
-  chỉ gộp khi giá trị cột đó giống nhau để không làm mất số liệu.
+  chỉ gộp khi giá trị cột đó giống nhau để không làm mất số liệu. Trước khi gộp,
+  trong cùng dải PO liên tục, xếp dòng tách OC có cả bốn số bằng 0 sau nhóm
+  cùng Style có duy nhất một bộ số liệu đầy đủ khác 0 và dùng chung bộ số đó.
+  Giữ riêng màu và Qty, không đổi bố cục merge ngang, bỏ qua sheet có công thức.
   Với Packing List CORPORATE OFFICE - TRUEWERK, các cặp dòng liền nhau cùng Style
   và PO gốc/PO hậu tố `ADD` hoặc `- ADD` tự gộp dọc Net-Weight, Gross-Weight,
   Qty Cartons và CBM khi mỗi cột chỉ có một giá trị khác 0; app chuyển giá trị đó
@@ -1164,7 +1169,8 @@ Các workflow riêng hiện có:
   Nếu cùng một cột có hai số khác 0 hoặc hai dòng bị tách xa nhau thì giữ nguyên
   để không làm mất số liệu/đổi thứ tự Packing List.
   Hai quy tắc gộp đặc biệt phải được khóa theo Buyer exact đọc từ dòng Sale ASN:
-  chỉ `J.LINDEBERG` và `CORPORATE OFFICE - TRUEWERK` được áp dụng. Buyer khác,
+  `J.LINDEBERG` (mã `JLD`) và `PUMA` (mã `PUM`) dùng luật PO + Style (PUMA cần đủ hai khóa và bốn
+  cột số liệu), `CORPORATE OFFICE - TRUEWERK` (mã `TW`) dùng luật PO + Style + ADD. Buyer khác,
   kể cả BIRDDOGS có report dùng bộ header giống TRUEWERK, phải giữ nguyên từng dòng.
   Nếu file đích cùng tên đang mở/khóa trong Excel, không báo lỗi hoặc bắt tải lại:
   tự lưu sibling kế tiếp theo dạng `Invoice (2).xlsx` và trả đúng tên đã lưu.

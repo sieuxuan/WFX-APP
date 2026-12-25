@@ -149,8 +149,9 @@ _SALE_ASN_ROWS_JS = """root => {
             colId,
             cell.getAttribute('aria-label') || '',
             header?.getAttribute('aria-label') || '',
+            header?.querySelector('.ag-header-cell-text')?.textContent || '',
             header?.textContent || '',
-        ].join(' ').toLowerCase();
+        ].map(value => value.toLowerCase().trim());
     };
     const rowNodes = [...root.querySelectorAll(
         '.ag-row[row-index], [role="row"][row-index]'
@@ -178,17 +179,21 @@ _SALE_ASN_ROWS_JS = """root => {
             for (const cell of row.querySelectorAll(
                 '[role="gridcell"], .ag-cell, td'
             )) {
-                const meta = metadata(cell);
+                const fields = metadata(cell);
+                const meta = fields.join(' ');
                 if (!invoiceNo && /invoice\\s*(no|number)|invoiceno/.test(meta)) {
                     invoiceNo = text(cell);
                 }
-                const compactMeta = meta.replace(/[^a-z0-9]+/g, '');
-                const excludedBuyerField = /buyer(order|reference|ref|po|division|style)/
-                    .test(compactMeta);
-                const buyerField = compactMeta === 'buyer'
-                    || compactMeta.includes('buyername')
-                    || compactMeta.includes('lblbuyer')
-                    || compactMeta.includes('cellbuyer');
+                // AG Grid có thể lặp "Buyer" ở col-id, aria-label và tiêu đề.
+                // Ghép chuỗi trước khi so sánh sẽ biến Buyer thành buyerbuyer.
+                const keys = fields.map(field => field.replace(/[^a-z0-9]+/g, ''));
+                const excludedBuyerField = keys.some(key =>
+                    /buyer(order|reference|ref|po|division|style)/.test(key)
+                );
+                const buyerField = keys.some(key =>
+                    key === 'buyer' || key.includes('buyername')
+                    || key.includes('lblbuyer') || key.includes('cellbuyer')
+                );
                 if (!buyer && buyerField && !excludedBuyerField) {
                     buyer = text(cell);
                 }

@@ -42,14 +42,16 @@ def merge_sale_asn_reports(
             raise ASNWorkbookError(f"Không đọc được report: {source.name}.")
     invoice_label = str(invoice_no or target.stem).strip() or "Invoice"
     buyer_key = " ".join(str(buyer_name or "").split()).casefold()
+    # Sale ASN List có thể hiển thị mã thay cho tên đầy đủ trên Sale ASN New.
+    buyer_key = {"jld": _JL_BUYER, "pum": "puma", "tw": _TRUEWERK_BUYER}.get(buyer_key, buyer_key)
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
         packing_members = _merge_packages(
             packing_path, buyer_path, target, invoice_label,
             adjust_invoice_sheet=_merge_invoice_measurements,
         )
-        if buyer_key == _JL_BUYER:
-            _merge_jl_packing_measurements(target, members=packing_members)
+        if buyer_key in {_JL_BUYER, "puma"}:
+            _merge_jl_packing_measurements(target, members=packing_members, puma=buyer_key == "puma")
         elif buyer_key == _TRUEWERK_BUYER:
             _merge_truewerk_packing_measurements(target, members=packing_members)
         _fit_packing_measurement_columns(target)

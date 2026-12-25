@@ -926,6 +926,24 @@ def _wire_auto_add(monkeypatch, results, *, added=None):
     return searched, picked
 
 
+@pytest.mark.parametrize("buyer", [
+    "J.LINDEBERG", "JLD", "PUMA", "PUM", "CORPORATE OFFICE - TRUEWERK", "TRUEWERK", "TW",
+])
+def test_same_po_and_qty_require_style_even_for_single_match(monkeypatch, buyer):
+    from wfx_panel.automation.sale_asn_create.line_mapping import _require_order_style
+
+    row = _row(style_no="GMPA14599", qty="63", _require_style=_require_order_style(buyer))
+    wrong = _candidate(1, "A", po_no="779", style_no="GMPA14598", dispatched_qty="63")
+    right = _candidate(2, "B", po_no="779", style_no="JLD-GMPA14599-VENT", dispatched_qty="63")
+    results = [wrong]
+    _, picked = _wire_auto_add(monkeypatch, results)
+    added, _, _ = po._auto_add_po(PopupFrame(), row, print, search_fields=("po",))
+    assert not added and not picked
+    results.append(right)
+    added, _, _ = po._auto_add_po(PopupFrame(), row, print, search_fields=("po",))
+    assert added and picked == [[right]]
+
+
 @pytest.mark.parametrize("final", [False, True])
 def test_two_exact_po_rows_matching_total_qty_are_added_without_style(monkeypatch, final):
     first = _candidate(1, "FIRST", po_no="779", dispatched_qty="40")

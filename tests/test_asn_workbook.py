@@ -372,6 +372,76 @@ def test_merge_sale_asn_reports_merges_jl_packing_measurements_by_po_and_style(t
     workbook.close()
 
 
+@pytest.mark.parametrize("buyer_name", ["J.LINDEBERG", "JLD", "PUMA", "PUM", "OTHER", "JLD OTHER", "PUM OTHER"])
+def test_jl_split_oc_keeps_color_and_qty_with_style(tmp_path, buyer_name):
+    packing, buyer, target = [tmp_path / name for name in ("p.xlsx", "b.xlsx", "out.xlsx")]
+    _report(buyer, "Buyer Invoice", "Invoice data")
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "JL Packing"
+    sheet.append(["JL PO#", "Style No", "Color Code", None, "No of Pcs",
+                  "Net Wt", "Gross Wt", "No of Carton", "CBM"])
+    if buyer_name in {"PUMA", "PUM"}:
+        sheet["A1"] = "PO No."
+        sheet["B1"] = "Style"
+    zero = [0, 0, 0, 0]
+    pants = [82.2, 95.4, 14, 0.504]
+    shorts = [49.2, 58.2, 10, 0.3]
+    details = [
+        ("GMPA14599", "BLACK", 63, zero),
+        ("GMPA14598", "BLACK", 1, zero),
+        ("GMPA14598", "MOONBEAM", 6, zero),
+        ("GMPA14598", "NAVY", 67, pants),
+        ("GMPA14598", "BLACK", 95, pants),
+        ("GMPA14598", "MOONBEAM", 78, pants),
+        ("GMPA14599", "NAVY", 86, shorts),
+        ("GMPA14599", "BLACK", 47, shorts),
+    ]
+    for i, (style, color, qty, metrics) in enumerate(details, 2):
+        sheet.append(["PO132977", style, color, None, qty, *metrics])
+        sheet.merge_cells(f"C{i}:D{i}")
+    sheet.append(["PO133058", "GMPA14599", "BLACK", None, 5, *zero])
+    book.save(packing)
+    merge_sale_asn_reports(packing, buyer, target, buyer_name=buyer_name)
+    result = load_workbook(target)
+    output = result["JL Packing"]
+    rows = list(output.values)[1:]
+    assert rows[-1][4:] == (5, 0, 0, 0, 0)
+    assert all(f"C{i}:D{i}" in output.merged_cells for i in range(2, 10))
+    if buyer_name in {"J.LINDEBERG", "JLD", "PUMA", "PUM"}:
+        for col in "FGHI":
+            assert f"{col}2:{col}6" in output.merged_cells
+            assert f"{col}7:{col}9" in output.merged_cells
+        assert list(rows[0][5:]) == pants
+        assert list(rows[5][5:]) == shorts
+        assert [(r[1], r[2], r[4]) for r in rows[:-1]] == [
+            details[i][:3] for i in (3, 4, 5, 1, 2, 6, 7, 0)
+        ]
+    else:
+        assert rows == list(sheet.values)[1:]
+    result.close()
+
+
+def test_jl_split_oc_leaves_ambiguous_and_separated_rows_alone(tmp_path):
+    packing, buyer, target = [tmp_path / name for name in ("p.xlsx", "b.xlsx", "out.xlsx")]
+    _report(buyer, "Buyer Invoice", "Invoice data")
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "JL Packing"
+    sheet.append(["JL PO#", "Style No", "Net Wt", "Gross Wt", "No of Carton", "CBM"])
+    sheet.append(["P", "A", 0, 0, 0, 0])
+    sheet.append(["P", "B", 0, 0, 0, 0])
+    sheet.append(["P", "A", 10, 12, 1, 0.1])
+    sheet.append(["P", "A", 20, 24, 2, 0.2])
+    sheet.append([None, None, None, None, None, None])
+    sheet.append(["P", "B", 30, 36, 3, 0.3])
+    book.save(packing)
+    merge_sale_asn_reports(packing, buyer, target, buyer_name="J.LINDEBERG")
+    result = load_workbook(target)
+    assert list(result["JL Packing"].values) == list(sheet.values)
+    result.close()
+
+
 def test_merge_sale_asn_reports_widens_packing_measurement_columns(tmp_path):
     packing = tmp_path / "narrow-packing.xlsx"
     buyer = tmp_path / "buyer.xlsx"
@@ -391,7 +461,8 @@ def test_merge_sale_asn_reports_widens_packing_measurement_columns(tmp_path):
     workbook.close()
 
 
-def test_merge_sale_asn_reports_merges_truewerk_measurements_from_po_to_add_row(tmp_path):
+@pytest.mark.parametrize("buyer_name", ["CORPORATE OFFICE - TRUEWERK", "TW"])
+def test_merge_sale_asn_reports_merges_truewerk_measurements_from_po_to_add_row(tmp_path, buyer_name):
     packing = tmp_path / "truewerk-packing.xlsx"
     buyer = tmp_path / "buyer.xlsx"
     target = tmp_path / "TRUEWERK-001.xlsx"
@@ -403,7 +474,7 @@ def test_merge_sale_asn_reports_merges_truewerk_measurements_from_po_to_add_row(
         buyer,
         target,
         invoice_no="TRUEWERK-001",
-        buyer_name="CORPORATE OFFICE - TRUEWERK",
+        buyer_name=buyer_name,
     )
 
     workbook = load_workbook(target, data_only=False)
@@ -426,6 +497,23 @@ def test_merge_sale_asn_reports_merges_truewerk_measurements_from_po_to_add_row(
     assert sheet["J8"].value == 500
     assert sheet["J11"].value == 3
     workbook.close()
+
+
+@pytest.mark.parametrize("buyer_name", ["CORPORATE OFFICE - TRUEWERK", "TW"])
+def test_truewerk_add_different_style_stays_separate(tmp_path, buyer_name):
+    packing, buyer, target = [tmp_path / name for name in ("p.xlsx", "b.xlsx", "out.xlsx")]
+    _truewerk_packing_report(packing)
+    book = load_workbook(packing)
+    book.active["C5"] = "S22-0002"
+    book.save(packing)
+    _report(buyer, "Buyer Invoice", "Invoice data")
+    merge_sale_asn_reports(packing, buyer, target, buyer_name=buyer_name)
+    result = load_workbook(target)
+    output = result["TRUEWERK Packing"]
+    assert output["J4"].value == 0
+    assert output["J5"].value == 1485.2
+    assert output["N5"].value == 113
+    result.close()
 
 
 def test_merge_sale_asn_reports_does_not_apply_truewerk_merge_to_birddogs(tmp_path):

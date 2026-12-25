@@ -173,12 +173,17 @@ def prepare_sale_asn_documents(
                     docs_url,
                 )
 
+        buyer_name = str(row.get("buyer") or "").strip()
+        if buyer_name:
+            _write_log(log, f"[Sale ASN] Buyer trên dòng Docs là {buyer_name}.")
+        else:
+            _write_log(log, "[Sale ASN] Không đọc được Buyer. Bỏ qua gộp Packing List theo Buyer.")
         merge_sale_asn_reports(
             packing_path,
             buyer_path,
             target,
             invoice_no=invoice_no,
-            buyer_name=str(row.get("buyer") or ""),
+            buyer_name=buyer_name,
         )
         sheet_names = sale_asn_sheet_names(target)
         return _result(
