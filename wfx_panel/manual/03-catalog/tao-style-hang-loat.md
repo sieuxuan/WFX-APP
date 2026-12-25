@@ -72,6 +72,6 @@ Card, Size Range và Season có dropdown lấy từ cache dùng chung. Sub-Categ
 | New báo thiếu trường | Điền đủ các cột từ Material Type đến Internal Style Ref. |
 | Không tìm thấy Style nguồn | Kiểm tra `Style copy` theo đúng Article Name trong danh sách Apparel. |
 | Một danh sách Style nguồn xuất hiện | Chọn đúng dòng theo Article Code hoặc Article Name. |
-| WFX chỉ hiện Material Type | Chờ app chuẩn bị dòng và đưa cửa sổ Style cần kiểm tra lên trước. |
+| WFX chỉ hiện Material Type | Chờ app báo chuẩn bị xong dòng, rồi mở cửa sổ Style trên Chrome để kiểm tra. |
 | Không điền được một trường | Kiểm tra giá trị trong Excel với dropdown WFX. Có thể thử lại hoặc bỏ qua dòng và xử lý dòng kế tiếp. |
 | Lỗi trong bước Save tự động | Kiểm tra Style đã xuất hiện trên WFX chưa trước khi chạy lại dòng đó. |

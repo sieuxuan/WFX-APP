@@ -62,6 +62,10 @@ from wfx_panel.automation.catalog.article import (  # noqa: F401
 from wfx_panel.automation.catalog.article_extract import (  # noqa: F401
     extract_catalog_articles,
 )
+from wfx_panel.automation.catalog.consumption import (  # noqa: F401
+    list_catalog_styles_by_season,
+    upload_consumption_file,
+)
 from wfx_panel.automation.catalog.downloads import (  # noqa: F401
     _CONTENT_RANGE_RE,
     _DOWNLOAD_CHUNK_SIZE,
@@ -153,6 +157,7 @@ __all__ = [
     "filter_and_open_catalog_code",
     "find_and_open_catalog_destination",
     "find_in_open_catalog",
+    "list_catalog_styles_by_season",
     "open_catalog_destination",
     "open_catalog_folder",
     "open_catalog_master",
@@ -163,4 +168,5 @@ __all__ = [
     "scan_catalog_files",
     "scan_catalog_folders",
     "set_catalog_category",
+    "upload_consumption_file",
 ]

@@ -507,7 +507,9 @@ def _wire_reader(monkeypatch, clock, reader):
     return world, page
 
 
-def test_scan_catalog_files_returns_the_files_it_found(clock, monkeypatch):
+def test_scan_catalog_files_returns_the_files_it_found(
+    clock, monkeypatch, raise_browser
+):
     files = [{"file_name": "a.pdf", "download_url": f"{WFX}/Upload/a.pdf"}]
     sections = [{"index": 5, "name": "Mục 5", "available": True, "file_count": 1}]
     world, page = _wire_reader(

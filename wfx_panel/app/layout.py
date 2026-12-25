@@ -141,6 +141,8 @@ NOTIFICATION_ACTION_LABELS = {
     "review_sample_import": "Kiểm tra file Tạo Sample",
     "prepare_sample_order": "Tạo Sample hàng loạt",
     "scan_sample_orders": "Lấy form từ Sample cũ",
+    "scan_consumption_season": "Lấy Style theo Mùa",
+    "start_consumption_upload": "Upload Consumption",
     "publish_reference_data": "Publish Article và Style",
     "probe_catalog_data_source": "Dò nguồn dữ liệu Catalog",
     "extract_catalog_articles": "Lấy Article từ WFX",

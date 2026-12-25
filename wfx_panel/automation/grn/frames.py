@@ -19,6 +19,7 @@ from wfx_panel.automation._common import (
     _write_log,
     time,
 )
+from wfx_panel.automation.focus import activate_page
 from wfx_panel.automation.modules import search_rmpo_list
 
 
@@ -228,7 +229,7 @@ def _open_menu_form(
         timeout_s=45,
     )
     try:
-        frame.page.bring_to_front()
+        activate_page(frame.page)
     except PlaywrightError:
         pass
     return frame

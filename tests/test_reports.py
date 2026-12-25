@@ -11,7 +11,9 @@ def _report_page(url: str):
     return page
 
 
-def test_open_report_reuses_ready_matching_page_without_navigation(monkeypatch):
+def test_open_report_reuses_ready_matching_page_without_navigation(
+    monkeypatch, raise_browser
+):
     report = reports.REPORTS["shipment_summary"]
     main = _report_page("https://example.test/wfx/default.aspx")
     target = _report_page(
@@ -31,7 +33,7 @@ def test_open_report_reuses_ready_matching_page_without_navigation(monkeypatch):
     context.new_page.assert_not_called()
 
 
-def test_open_report_reuses_other_report_tab_when_switching(monkeypatch):
+def test_open_report_reuses_other_report_tab_when_switching(monkeypatch, raise_browser):
     report = reports.REPORTS["shipment_summary"]
     main = _report_page("https://example.test/wfx/default.aspx")
     other = _report_page(

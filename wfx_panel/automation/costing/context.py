@@ -149,6 +149,25 @@ def _page_has_costing_context(page: Page) -> bool:
     return False
 
 
+def _only_costing_page_in_hidden_browser(context: Any) -> Page | None:
+    """Tab Costing duy nhất khi CẢ trình duyệt bị thu nhỏ hoặc che kín.
+
+    Flow chạy nền không đưa Chrome lên trước, nên Costing vừa mở có thể đang
+    nằm sau ứng dụng khác. Còn một tab nào đang hiển thị, tab không đọc được,
+    hoặc có nhiều Costing thì không đoán.
+    """
+    found: list[Page] = []
+    for page in list(context.pages):
+        try:
+            if page.evaluate("() => document.visibilityState") != "hidden":
+                return None
+        except PlaywrightError:
+            return None
+        if _page_has_costing_context(page):
+            found.append(page)
+    return found[0] if len(found) == 1 else None
+
+
 def _active_costing_page(context: Any) -> Page:
     """Chọn duy nhất tab Costing đang hiển thị; tuyệt đối không focus tab."""
     candidates: list[tuple[Page, bool]] = []
@@ -201,6 +220,9 @@ def _active_costing_page(context: Any) -> Page:
         except (AttributeError, KeyError, PlaywrightError):
             pass
         raise PlaywrightTimeoutError("COSTING_ACTIVE_TAB_AMBIGUOUS")
+    background = _only_costing_page_in_hidden_browser(context)
+    if background is not None:
+        return background
     raise PlaywrightTimeoutError("COSTING_ACTIVE_TAB_NOT_FOUND")
 
 

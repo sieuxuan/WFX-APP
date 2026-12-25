@@ -19,6 +19,7 @@ from wfx_panel.automation._common import (
     _write_log,
     sync_playwright,
 )
+from wfx_panel.automation.focus import activate_page
 from wfx_panel.automation.modules.ap_invoice_grid import (
     _classic_grid_result_count,
     _classic_grid_signature,
@@ -272,7 +273,7 @@ def prepare_payment_request(module_id, invoice_no="", log=print, *, requester=""
             frame, selected = found_invoice
         else:
             frame, selected = _selected_invoice(page.context, suffix)
-        frame.page.bring_to_front()
+        activate_page(frame.page)
         _write_log(log, "[ĐNTT] Mở BI Print → Payment Request Form.")
         _click(frame.locator(f"#titlebar{suffix} .clsPageTitleBarToolBI.Print > a"))
         link = frame.locator("#lnkPrintBIReport").filter(
@@ -313,7 +314,7 @@ def prepare_payment_request(module_id, invoice_no="", log=print, *, requester=""
         marker = secrets.token_urlsafe(24)
         report_frame.evaluate("marker => { window.__wfxDnttReport = marker; }", marker)
         _close_previous_reports(report_page.context, report_page)
-        report_page.bring_to_front()
+        activate_page(report_page)
         return _result(
             True,
             "PAYMENT_REQUEST_PREPARED",
@@ -407,7 +408,7 @@ def export_payment_request(state, values, log=print):
                 "Báo cáo đã đóng hoặc thay đổi. Hãy bấm In ĐNTT lại.",
             )
         candidate, frame = found
-        candidate.bring_to_front()
+        activate_page(candidate)
         reports._set_parameters(frame, cleaned)
         reports._click_view_report(frame)
         reports._wait_report_ready(frame, log)

@@ -2335,12 +2335,12 @@ def test_module_favorites_persist(tmp_path):
     assert unpinned["favorite_module_ids"] == []
 
 
-def test_focus_chrome_on_module_defaults_on_and_persists(tmp_path):
+def test_focus_chrome_on_module_defaults_off_and_persists(tmp_path):
     api, _ = make_api(tmp_path)
-    assert api.get_initial_state()["focus_chrome_on_module"] is True
-    result = api.set_focus_chrome_on_module(False)
-    assert result["focus_chrome_on_module"] is False
-    assert prefs.load_prefs(base_dir=tmp_path)["focus_chrome_on_module"] is False
+    assert api.get_initial_state()["focus_chrome_on_module"] is False
+    result = api.set_focus_chrome_on_module(True)
+    assert result["focus_chrome_on_module"] is True
+    assert prefs.load_prefs(base_dir=tmp_path)["focus_chrome_on_module"] is True
 
 
 def test_excel_download_open_option_is_exposed_and_persisted(tmp_path):

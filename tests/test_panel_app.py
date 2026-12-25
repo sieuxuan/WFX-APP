@@ -2177,7 +2177,7 @@ def test_runtime_on_top_setting_updates_pywebview_window():
     assert app._always_on_top is False
 
 
-def test_focus_automation_browser_respects_default_on_setting(monkeypatch):
+def test_focus_automation_browser_only_runs_when_the_user_turned_it_on(monkeypatch):
     import wfx_panel.panel_app as module
 
     app = module.PanelApp()
@@ -2194,6 +2194,10 @@ def test_focus_automation_browser_respects_default_on_setting(monkeypatch):
         lambda pid, *, on_top: focused.append((pid, on_top)) or True,
     )
 
+    assert app.focus_automation_browser()["code"] == "CHROME_FOCUS_DISABLED"
+    assert focused == []
+
+    app.set_focus_chrome_on_module_state(True)
     assert app.focus_automation_browser()["code"] == "CHROME_FOCUSED"
     assert focused == [(922200, None)]
 

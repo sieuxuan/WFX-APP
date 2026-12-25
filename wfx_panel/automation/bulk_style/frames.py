@@ -23,6 +23,7 @@ from wfx_panel.automation.bulk_style.constants import (
     COPY_AS_VARIANT_XPATH,
     NEW_STYLE_XPATH,
 )
+from wfx_panel.automation.focus import open_work_page
 
 
 def _frame_with_visible_locator(
@@ -125,7 +126,7 @@ def _open_style_choice(context: Any, link: Any, timeout_s: float = 12) -> Frame:
             break
     if not target_url:
         raise PlaywrightTimeoutError("Không đọc được URL New của Catalog Group.")
-    popup = context.new_page()
+    popup = open_work_page(context)
     popup.goto(target_url, wait_until="domcontentloaded", timeout=20_000)
     return _article_left_frame(context, page=popup)
 

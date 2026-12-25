@@ -47,7 +47,10 @@ _DIGITS = re.compile(r"^\d+$")
 _COMPANY = re.compile(r"^[A-Za-z0-9_-]+$")
 
 # Header dựng y như Angular `commonsvc.getList` của grid Catalog.
-_FIND_CODE_JS = r"""async ({path, catCode, query, timeoutMs}) => {
+# ``filters`` (cột + giá trị) kết hợp AND trên server; không truyền thì lọc theo
+# Article Code như ô Code của grid.
+_FIND_CODE_JS = r"""async ({path, catCode, query, filters, timeoutMs}) => {
+  const applied = filters || [{column: 'lnkArticleCode', value: query}];
   const read = key => sessionStorage.getItem(key) || localStorage.getItem(key) || '';
   const guid = read('GUID');
   const company = read('CompanyCode');
@@ -58,12 +61,15 @@ _FIND_CODE_JS = r"""async ({path, catCode, query, timeoutMs}) => {
     ['catalogID', ''], ['GUID', guid], ['methodName', 'GetList'],
   ].map(([name, value]) => ({ParamName: name, ParamValue: value}));
   const searchParams = [
-    {ParamName: 'lnkArticleCode', ParamValue: query},
-    {ParamName: 'frameworkSearchParams', ParamValue: 'lnkArticleCode|' + query + '~'},
-    {ParamName: 'FilterCriteriaModel', ParamValue: [{
-      colKey: 'lnkArticleCode', filterType: 'text', c1Value: query,
+    ...applied.map(({column, value}) => ({ParamName: column, ParamValue: value})),
+    {
+      ParamName: 'frameworkSearchParams',
+      ParamValue: applied.map(({column, value}) => column + '|' + value + '~').join(''),
+    },
+    {ParamName: 'FilterCriteriaModel', ParamValue: applied.map(({column, value}) => ({
+      colKey: column, filterType: 'text', c1Value: value,
       c1filterTypeOperator: 'contains'
-    }]},
+    }))},
   ];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

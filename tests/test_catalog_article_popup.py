@@ -223,7 +223,7 @@ def test_a_page_without_article_top_is_skipped(clock):
     ) == "Costsheet"
 
 
-def test_a_brand_new_tab_is_activated_so_wfx_renders_article_top(clock):
+def test_a_brand_new_tab_is_activated_so_wfx_renders_article_top(clock, raise_browser):
     old = ArticlePage(url="https://wfx.test/List.aspx")
     fresh, _top = _article_page(selector="#BOMMaster")
     lines: list[str] = []
@@ -240,7 +240,7 @@ def test_a_brand_new_tab_is_activated_so_wfx_renders_article_top(clock):
     assert any("nhận tab Article mới" in line for line in lines)
 
 
-def test_a_tab_that_refuses_to_come_forward_is_skipped_for_now(clock):
+def test_a_tab_that_refuses_to_come_forward_is_skipped_for_now(clock, raise_browser):
     fresh, _top = _article_page()
     fresh.front_error = PlaywrightError("target đã đóng")
     old = ArticlePage(url="https://wfx.test/List.aspx")

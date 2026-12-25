@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from wfx_panel.panel_api import PanelAPI
 
 from wfx_panel import crash_log, job_history, telemetry
+from wfx_panel.automation import focus as browser_focus
 from wfx_panel.automation import runtime as automation_runtime
 from wfx_panel.automation.runtime import AutomationCancelled
 from wfx_panel.run_policy import (
@@ -121,6 +122,7 @@ class AutomationRunEngine:
         panel._current_run_started = started
         self._last_progress = None
         self._last_progress_log = ""
+        self._apply_focus_preference()
         if announce:
             panel._log(
                 f"[RUN] Bắt đầu {method_name}"
@@ -191,6 +193,17 @@ class AutomationRunEngine:
 
         self._observe(method_name, result, elapsed, emit_result=emit_result)
         return {**result, **panel._session_status(), **panel._division_state()}
+
+    def _apply_focus_preference(self) -> None:
+        """Đọc lại công tắc mỗi lượt để đổi trong Cài đặt có tác dụng ngay."""
+        panel = self._panel
+        try:
+            enabled = panel._prefs.load_prefs(base_dir=panel._base_dir).get(
+                "focus_chrome_on_module"
+            )
+        except Exception:
+            enabled = False
+        browser_focus.set_raise_browser(enabled is True)
 
     def _note_browser_stuck(self, method_name: str, code: str) -> bool:
         """Theo dõi đợt kẹt kết nối; True khi lượt nền này chỉ lặp lại đợt cũ."""

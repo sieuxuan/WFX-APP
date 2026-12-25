@@ -25,6 +25,7 @@ from wfx_panel.automation._common import (
     sync_playwright,
     time,
 )
+from wfx_panel.automation.focus import activate_page
 from wfx_panel.automation.grn.constants import (
     _GRN_DATE_CHECKBOX,
     _GRN_SEARCH_CONTEXT,
@@ -100,7 +101,7 @@ def _wait_grn_result_opened(
             if not changed or (is_new_page and url in {"", "about:blank"}):
                 continue
             try:
-                frame.page.bring_to_front()
+                activate_page(frame.page)
             except PlaywrightError:
                 pass
             return

@@ -221,7 +221,7 @@ def test_a_report_page_that_throws_is_not_reusable(clock):
 # --- mở report ------------------------------------------------------------
 
 
-def test_an_open_ready_report_is_reused_without_navigating(clock):
+def test_an_open_ready_report_is_reused_without_navigating(clock, raise_browser):
     main = _Page(clock, url="https://wfx.test/wfx/default.aspx")
     report_page = _report_page(clock, controls=[element("input", id="p1")])
     _Context([main, report_page])

@@ -132,6 +132,10 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M12 8v8M8 12h8"/></svg>
               <span><strong>Tạo Style</strong><small>Excel · Apparel</small></span>
             </button>
+            <button type="button" role="tab" data-catalog-space="consumption" aria-selected="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M5 14v5h14v-5"/></svg>
+              <span><strong>Upload Consumption</strong><small>Một file · nhiều Style</small></span>
+            </button>
           </div>
 
           <div class="catalog-space-panel" data-catalog-space-panel="search" role="tabpanel">
@@ -312,6 +316,45 @@
                   <summary></summary>
                   <ul></ul>
                 </details>
+              </div>
+            </section>
+          </div>
+
+          <div class="catalog-space-panel consumption-workspace" data-catalog-space-panel="consumption" role="tabpanel" hidden>
+            <section class="catalog-style-card" aria-labelledby="consumption-title">
+              <strong id="consumption-title">File Consumption</strong>
+              <div class="consumption-line">
+                <button type="button" class="consumption-button" data-consumption-action="file">Chọn file Consumption</button>
+                <span class="consumption-file-name" data-tooltip-clipped>Chưa chọn file</span>
+              </div>
+              <label class="consumption-field"><span>Comment (tùy chọn)</span>
+                <input class="consumption-comment" type="text" maxlength="200" autocomplete="off" placeholder="Ví dụ: FOR SMS" />
+              </label>
+            </section>
+            <section class="catalog-style-card" aria-labelledby="consumption-list-title">
+              <strong id="consumption-list-title">Danh sách Style</strong>
+              <div class="consumption-line">
+                <input class="consumption-season" type="text" maxlength="60" autocomplete="off" aria-label="Mùa" placeholder="Mùa, ví dụ SS28 SMS" />
+                <button type="button" class="consumption-button" data-consumption-action="scan">Lấy danh sách</button>
+              </div>
+              <div class="consumption-line consumption-form-actions">
+                <span>Hoặc dùng form Excel</span>
+                <button type="button" class="consumption-button" data-consumption-action="template">Tải form</button>
+                <button type="button" class="consumption-button" data-consumption-action="import">Nhập form</button>
+              </div>
+              <details class="consumption-errors" hidden><summary></summary><ul></ul></details>
+              <div class="consumption-styles" hidden>
+                <div class="consumption-line">
+                  <label class="consumption-check-all"><input class="consumption-all" type="checkbox" /><span class="consumption-count"></span></label>
+                  <input class="consumption-filter" type="search" autocomplete="off" aria-label="Tìm trong danh sách Style" placeholder="Tìm code hoặc tên…" />
+                </div>
+                <div class="consumption-list"></div>
+                <p class="consumption-summary" role="status"></p>
+                <p class="consumption-progress"></p>
+                <div class="consumption-line">
+                  <button type="button" class="consumption-start" data-consumption-action="start">Bắt đầu upload</button>
+                  <button type="button" class="consumption-button consumption-retry" data-consumption-action="retry" hidden>Chạy lại dòng lỗi</button>
+                </div>
               </div>
             </section>
           </div>
@@ -1285,7 +1328,7 @@
 
         <section class="settings-panel settings-automation-panel" data-settings-panel="automation">
           <div class="settings-section-heading"><span>Khi chạy tác vụ</span></div>
-          <label class="setting-row toggle-row"><div><strong>Tự chuyển sang Chrome</strong><span>Bật: hiện WFX ngay khi chạy.</span></div><input class="focus-chrome-input" type="checkbox" checked /><i></i></label>
+          <label class="setting-row toggle-row"><div><strong>Tự chuyển sang Chrome</strong><span>Tắt: chạy nền, không giành cửa sổ đang dùng.</span></div><input class="focus-chrome-input" type="checkbox" /><i></i></label>
           <label class="setting-row toggle-row"><div><strong>Mở file Excel sau khi tải</strong><span>Áp dụng cho mọi file Excel tải từ ứng dụng.</span></div><input class="open-excel-file-input" type="checkbox" checked /><i></i></label>
 
           <div class="settings-section-heading"><span>Khởi động</span></div>
@@ -1413,6 +1456,7 @@
   <script src="panel/forms.js?v=20261102-1"></script>
   <script src="panel/gdn.js?v=20261102-1"></script>
   <script src="panel/catalog.js?v=20261102-1"></script>
+  <script src="panel/consumption.js?v=20261102-1"></script>
   <script src="panel/reports.js?v=20261102-1"></script>
   <script src="panel/inventory.js?v=20261102-1"></script>
   <script src="panel/lists.js?v=20261102-1"></script>

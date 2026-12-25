@@ -27,6 +27,7 @@ function handleResult(result, method = result?.method) {
   if (result.code === "SALE_ASN_BUYERS_SCANNED") {
     renderSaleAsnBuyers(result.buyers);
   }
+  if (method === "start_consumption_upload") applyConsumptionResult(result);
   if (result.code === "REPORT_PARAMETERS_LOADED") {
     renderReportParameters(result);
   }
@@ -189,7 +190,9 @@ async function call(method, ...args) {
   let watchdog;
   const watchdogMs = method === "fill_expense_import"
     ? 1800000
-    : ["run_color_report_batch", "run_color_po_report_batch"].includes(method)
+    : [
+      "run_color_report_batch", "run_color_po_report_batch", "start_consumption_upload",
+    ].includes(method)
     ? COLOR_REPORT_BATCH_WATCHDOG_MS
     : (["export_report_excel", "export_payment_request"].includes(method)
     ? REPORT_CALL_WATCHDOG_MS

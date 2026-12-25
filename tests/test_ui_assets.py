@@ -196,6 +196,8 @@ def test_index_html_has_contract_hooks():
         'data-catalog-space="search"',
         'data-catalog-space="costing"',
         'data-catalog-space="styles"',
+        'data-catalog-space="consumption"',
+        'data-catalog-space-panel="consumption"',
         'data-catalog-space-panel="costing"',
         'data-catalog-space-panel="styles"',
         'class="user-input"',

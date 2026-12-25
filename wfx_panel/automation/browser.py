@@ -31,6 +31,7 @@ from wfx_panel.automation._common import (
     time,
     urlopen,
 )
+from wfx_panel.automation.focus import activate_page, open_work_page
 from wfx_panel.automation.runtime import (
     _user_downloads_dir,
     connect_browser,
@@ -437,9 +438,9 @@ def _connect_to_chrome(
     if page is None:
         page = next((p for p in context.pages if p.url in ("", "about:blank")), None)
     if page is None:
-        page = context.new_page()
+        page = open_work_page(context)
     if bring_to_front:
-        page.bring_to_front()
+        activate_page(page)
     return browser, page
 
 
@@ -496,6 +497,8 @@ def _attach_dialog_handler(page: Page, log: Callable[[str], None]) -> None:
                 "[WFX ALERT] Chrome đang chờ bạn xác nhận"
                 f"{f': {text[:100]}' if text else '.'}",
             )
+            # Ngoại lệ duy nhất của luật chạy nền: WFX đứng yên tới khi chính
+            # người dùng bấm, nên phải cho họ thấy tab đang hỏi.
             try:
                 dialog.page.bring_to_front()
             except Exception:

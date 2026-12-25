@@ -258,6 +258,42 @@
               "STYLE_TEMPLATE_SHEET_MISSING"
             ]
           }
+        },
+        {
+          "id": "catalog-upload-consumption",
+          "title": "Upload Consumption nhiều Style",
+          "summary": "Upload một file Excel vào folder CONSUMPTION REQUEST của nhiều Style.",
+          "file": "03-catalog/upload-consumption.md",
+          "keywords": [
+            "consumption",
+            "rq",
+            "upload",
+            "mùa",
+            "season",
+            "style",
+            "folder"
+          ],
+          "covers": {
+            "actions": [
+              "file",
+              "scan",
+              "start",
+              "retry"
+            ],
+            "errors": [
+              "CONSUMPTION_COMMENT_INVALID",
+              "CONSUMPTION_FILE_INVALID",
+              "CONSUMPTION_LIST_INVALID",
+              "CONSUMPTION_SEASON_EMPTY",
+              "CONSUMPTION_SEASON_FAILED",
+              "CONSUMPTION_SEASON_REQUIRED",
+              "CONSUMPTION_SESSION_LOST",
+              "CONSUMPTION_STYLE_REQUIRED",
+              "CONSUMPTION_TEMPLATE_EXPORT_FAILED",
+              "CONSUMPTION_UPLOAD_FAILED",
+              "CONSUMPTION_UPLOAD_PARTIAL"
+            ]
+          }
         }
       ]
     },

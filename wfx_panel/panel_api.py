@@ -747,6 +747,17 @@ class PanelAPI:
             boolean(auto_save),
         )
 
+    def scan_consumption_season(self, season: str) -> dict:
+        return self._catalog.consumption.scan_season(season)
+
+    def import_consumption_styles(self, file_path: str) -> dict:
+        return self._catalog.consumption.import_styles(file_path)
+
+    def start_consumption_upload(
+        self, file_path: str, comment: str, codes: list[str]
+    ) -> dict:
+        return self._catalog.consumption.start(file_path, comment, codes)
+
     def find_code(
         self, category_name: str, code: str, destination: str | None = None
     ) -> dict:

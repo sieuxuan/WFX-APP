@@ -49,6 +49,10 @@ def style_actions() -> set[str]:
     return _action("style")
 
 
+def consumption_actions() -> set[str]:
+    return _action("consumption")
+
+
 def settings_controls() -> set[str]:
     controls: set[str] = set()
     for block in _SETTINGS_PANEL.findall(_HTML):

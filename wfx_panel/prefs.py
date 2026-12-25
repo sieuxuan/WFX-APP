@@ -347,9 +347,14 @@ def load_prefs(base_dir: Path | None = None) -> dict:
         "autostart_chosen": data.get("autostart_chosen") is True,
         "start_hidden": data.get("start_hidden", False) is True,
         "toast_enabled": data.get("toast_enabled", True) is not False,
-        "focus_chrome_on_module": data.get(
-            "focus_chrome_on_module", True
-        ) is not False,
+        # Mặc định tắt: flow chạy nền, không giành cửa sổ/tab đang dùng. Bản cũ
+        # mặc định bật và ghi True xuống file cùng mọi cài đặt khác, nên True
+        # không kèm ``focus_chrome_chosen`` không phải lựa chọn của người dùng.
+        "focus_chrome_on_module": (
+            data.get("focus_chrome_on_module") is True
+            and data.get("focus_chrome_chosen") is True
+        ),
+        "focus_chrome_chosen": data.get("focus_chrome_chosen") is True,
         "always_on_top": data.get("always_on_top", True) is not False,
         "admin_mode": data.get("admin_mode", False) is True,
         "update_channel": (
@@ -597,6 +602,8 @@ def _save_prefs_locked(
     )
     if autostart is not None:
         current["autostart_chosen"] = True
+    if focus_chrome_on_module is not None:
+        current["focus_chrome_chosen"] = True
     if theme is not None:
         current["theme"] = theme if theme in {"light", "dark", "system"} else "light"
     if sale_asn_import_dir is not None:

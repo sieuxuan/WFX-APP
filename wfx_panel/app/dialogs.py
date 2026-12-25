@@ -24,6 +24,7 @@ from wfx_panel.app.helpers import (
     _safe_costing_file_stem,
 )
 from wfx_panel.stores import article_library
+from wfx_panel.workbooks.consumption import write_consumption_template
 from wfx_panel.workbooks.expense_invoice import save_template as save_expense_template
 from wfx_panel.workbooks.oc import write_oc_input_template
 from wfx_panel.workbooks.sale_asn import write_sale_asn_template
@@ -810,6 +811,97 @@ class FileDialogController:
             "file_path": str(target),
             "file_name": target.name,
             "row_count": len(rows),
+        }
+
+    def choose_consumption_file(self) -> dict:
+        """Chọn file Excel sẽ upload vào folder CONSUMPTION của các Style."""
+        return self._choose_consumption_excel(
+            "Excel (*.xlsx;*.xls;*.xlsm)", "Đã hủy chọn file Consumption."
+        )
+
+    def choose_consumption_list_file(self) -> dict:
+        """Chọn form danh sách Style do người dùng đã điền."""
+        return self._choose_consumption_excel(
+            "Excel workbook (*.xlsx)", "Đã hủy chọn danh sách Style."
+        )
+
+    def _choose_consumption_excel(self, file_type: str, cancelled: str) -> dict:
+        app = self._app
+        if app.window is None:
+            return {
+                "ok": False,
+                "code": "CONSUMPTION_FILE_DIALOG_UNAVAILABLE",
+                "message": "Cửa sổ chọn file chưa sẵn sàng.",
+            }
+        try:
+            selected = app.window.create_file_dialog(
+                webview.OPEN_DIALOG, allow_multiple=False, file_types=(file_type,)
+            )
+            if not selected:
+                return {
+                    "ok": False,
+                    "code": "CONSUMPTION_FILE_DIALOG_CANCELLED",
+                    "message": cancelled,
+                }
+            target = _dialog_selected_path(selected)
+        except Exception as error:
+            return {
+                "ok": False,
+                "code": "CONSUMPTION_FILE_DIALOG_FAILED",
+                "message": f"Không mở được cửa sổ chọn file: {error}",
+            }
+        return {
+            "ok": True,
+            "code": "CONSUMPTION_FILE_SELECTED",
+            "message": f"Đã chọn {target.name}.",
+            "file_path": str(target),
+            "file_name": target.name,
+        }
+
+    def download_consumption_template(self) -> dict:
+        """Lưu form hai cột Style Code/Style Name vào nơi người dùng chọn."""
+        app = self._app
+        if app.window is None:
+            return {
+                "ok": False,
+                "code": "CONSUMPTION_FILE_DIALOG_UNAVAILABLE",
+                "message": "Cửa sổ lưu file chưa sẵn sàng.",
+            }
+        try:
+            selected = app.window.create_file_dialog(
+                webview.SAVE_DIALOG,
+                allow_multiple=False,
+                save_filename="WFX-Smart-Upload-Consumption.xlsx",
+                file_types=("Excel workbook (*.xlsx)",),
+            )
+            if not selected:
+                return {
+                    "ok": False,
+                    "code": "CONSUMPTION_FILE_DIALOG_CANCELLED",
+                    "message": "Đã hủy tải form danh sách Style.",
+                }
+            target = _dialog_selected_path(selected)
+        except Exception as error:
+            return {
+                "ok": False,
+                "code": "CONSUMPTION_FILE_DIALOG_FAILED",
+                "message": f"Không mở được cửa sổ lưu file: {error}",
+            }
+        try:
+            target = write_consumption_template(target)
+            self._handle_downloaded_excel(target)
+        except Exception as error:
+            return {
+                "ok": False,
+                "code": "CONSUMPTION_TEMPLATE_EXPORT_FAILED",
+                "message": f"Không tạo được form danh sách Style: {error}",
+            }
+        return {
+            "ok": True,
+            "code": "CONSUMPTION_TEMPLATE_EXPORTED",
+            "message": f"Đã tạo form {target.name}.",
+            "file_path": str(target),
+            "file_name": target.name,
         }
 
     def _style_copy_article_names(self) -> list[str]:

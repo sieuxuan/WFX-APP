@@ -14,6 +14,7 @@ const BACKEND_PROGRESS_HANDLERS = {
   skip_sale_asn_create_step: updateSaleAsnProgress,
   run_color_report_batch: updateColorReportProgress,
   run_color_po_report_batch: updateColorReportProgress,
+  start_consumption_upload: updateConsumptionProgress,
 };
 
 async function chooseGmpoFile(save) {

@@ -81,6 +81,7 @@ from wfx_panel.automation.catalog import (  # noqa: F401
     filter_and_open_catalog_code,
     find_and_open_catalog_destination,
     find_in_open_catalog,
+    list_catalog_styles_by_season,
     open_catalog_destination,
     open_catalog_folder,
     open_catalog_master,
@@ -90,6 +91,7 @@ from wfx_panel.automation.catalog import (  # noqa: F401
     scan_catalog_files,
     scan_catalog_folders,
     set_catalog_category,
+    upload_consumption_file,
 )
 from wfx_panel.automation.color_combination import (  # noqa: F401
     load_color_report_options,
@@ -315,6 +317,7 @@ __all__ = [
     'auto_prepare_catalog_master',
     'prepare_catalog_master',
     'extract_catalog_articles',
+    'list_catalog_styles_by_season',
     'probe_catalog_data_source',
     'prepare_catalog_style_row',
     'prepare_sample_order',
@@ -360,6 +363,7 @@ __all__ = [
     'switch_division',
     'toggle_company_foc',
     'reload_dispatch_workbook',
+    'upload_consumption_file',
     'upload_oc_edi',
     'sync_playwright',
     'time',

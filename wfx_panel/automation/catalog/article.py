@@ -28,6 +28,7 @@ from wfx_panel.automation.browser import (
     _connect_to_chrome,
     invalidate_browser,
 )
+from wfx_panel.automation.focus import activate_page
 from wfx_panel.automation.runtime import recycle_playwright
 from wfx_panel.automation.session import _session_is_active
 
@@ -91,7 +92,7 @@ def _open_article_destination(
                 and candidate_key not in focused_pages
             ):
                 try:
-                    candidate.bring_to_front()
+                    activate_page(candidate)
                     focused_pages.add(candidate_key)
                     _write_log(
                         log,
@@ -131,7 +132,7 @@ def _open_article_destination(
                     continue
                 target.wait_for(state="attached", timeout=1_000)
                 if candidate_key not in focused_pages:
-                    candidate.bring_to_front()
+                    activate_page(candidate)
                     focused_pages.add(candidate_key)
                 _write_log(log, f"[ARTICLE] Đang mở {label}...")
                 target.evaluate("element => element.click()")

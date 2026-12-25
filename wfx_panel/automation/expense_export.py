@@ -22,6 +22,7 @@ from wfx_panel.automation.expense_invoice import (
     _read_number,
     _settle,
 )
+from wfx_panel.automation.focus import activate_page, open_work_page
 from wfx_panel.automation.modules.menu import _active_wfx_page
 from wfx_panel.automation.runtime import checkpoint
 from wfx_panel.workbooks.expense_invoice import MAX_ROWS, _day
@@ -170,7 +171,7 @@ def export_selected_expense_invoice(log=print) -> dict:
                 view = candidate
                 break
         if view is None:
-            view = browser.contexts[0].new_page()
+            view = open_work_page(browser.contexts[0])
         view.goto(url, wait_until="domcontentloaded", timeout=30000)
         view.evaluate("() => { window.name='WfxSmartExpenseExport'; }")
         deadline = time.monotonic() + 30
@@ -179,7 +180,7 @@ def export_selected_expense_invoice(log=print) -> dict:
             if view.locator(GRID).count() and view.locator("#ddlSupplier").count():
                 break
             _wait(view, 150)
-        view.bring_to_front()
+        activate_page(view)
         data = read_expense_view(view, selected)
         return _result(
             True, "EXPENSE_EXPORT_READ", "Đã đọc hóa đơn đang chọn.", data=data

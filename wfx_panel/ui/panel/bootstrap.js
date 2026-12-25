@@ -97,6 +97,17 @@ function bind() {
   $$("[data-style-action]").forEach((button) =>
     button.addEventListener("click", () =>
       withButtonLoading(button, () => styleActions[button.dataset.styleAction]?.())));
+  $$("[data-consumption-action]").forEach((button) =>
+    button.addEventListener("click", () =>
+      withButtonLoading(button, () =>
+        consumptionActions[button.dataset.consumptionAction]?.())));
+  $(".consumption-list")?.addEventListener("change", toggleConsumptionStyle);
+  $(".consumption-all")?.addEventListener("change", toggleAllConsumptionStyles);
+  $(".consumption-filter")?.addEventListener("input", renderConsumption);
+  $(".consumption-season")?.addEventListener("input", syncConsumptionActions);
+  $(".consumption-season")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !busy) scanConsumptionSeason();
+  });
   $(".catalog-style-group-summary")?.addEventListener("click", () => {
     if (catalogStyleReview) return;
     const picker = $(".catalog-style-group-picker");
@@ -917,7 +928,7 @@ window.wfxBootstrap = (state) => {
   toastEnabled = state.toast_enabled !== false;
   $(".toast-input").checked = toastEnabled;
   $(".focus-chrome-input").checked =
-    state.focus_chrome_on_module !== false;
+    state.focus_chrome_on_module === true;
   catalogAutoPrepareEnabled = state.catalog_auto_prepare === true;
   $(".catalog-auto-prepare-input").checked = catalogAutoPrepareEnabled;
   $(".open-excel-file-input").checked =

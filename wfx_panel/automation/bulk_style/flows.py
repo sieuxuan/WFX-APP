@@ -44,6 +44,7 @@ from wfx_panel.automation.bulk_style.frames import (
     _style_editor_frame,
 )
 from wfx_panel.automation.catalog import open_catalog_folder
+from wfx_panel.automation.focus import activate_page
 from wfx_panel.automation.modules import _active_wfx_page
 
 
@@ -337,9 +338,9 @@ def prepare_catalog_style_row(
             step = "Save trên WFX"
             saving = True
             _save_style(popup, log)
-            page.bring_to_front()
+            activate_page(page)
         else:
-            popup.bring_to_front()
+            activate_page(popup)
         source_row = int(row.get("source_row") or 0)
         return _result(
             True,

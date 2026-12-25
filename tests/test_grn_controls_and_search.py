@@ -493,7 +493,9 @@ def _result_frame(clock, url="https://wfx.test/PrintGRN.aspx"):
     return frame
 
 
-def test_result_is_confirmed_when_a_new_document_appears(clock, monkeypatch):
+def test_result_is_confirmed_when_a_new_document_appears(
+    clock, monkeypatch, raise_browser
+):
     frame = _result_frame(clock)
     page = _ResultPage(clock, [frame])
     frame.page = page

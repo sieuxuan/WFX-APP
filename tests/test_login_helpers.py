@@ -1635,7 +1635,7 @@ def test_new_article_popup_reclicks_same_grid_before_cdp_recovery(monkeypatch):
     assert clicks == [(grid, "ABC123", "Code")]
 
 
-def test_new_article_tab_is_focused_before_waiting_for_articletop():
+def test_new_article_tab_is_focused_before_waiting_for_articletop(raise_browser):
     calls = []
 
     class Target:

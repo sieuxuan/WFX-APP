@@ -268,7 +268,7 @@ class SettingsController:
             "message": (
                 "Chrome sẽ tự hiện khi chạy module."
                 if saved["focus_chrome_on_module"]
-                else "Đã tắt tự động đưa Chrome lên trước."
+                else "Tác vụ sẽ chạy nền, không đưa Chrome lên trước."
             ),
             "focus_chrome_on_module": saved[
                 "focus_chrome_on_module"

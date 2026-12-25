@@ -298,6 +298,15 @@ class PanelApp:
     def download_style_template(self, group_id: str='') -> dict:
         return self._dialogs.download_style_template(group_id)
 
+    def choose_consumption_file(self) -> dict:
+        return self._dialogs.choose_consumption_file()
+
+    def choose_consumption_list_file(self) -> dict:
+        return self._dialogs.choose_consumption_list_file()
+
+    def download_consumption_template(self) -> dict:
+        return self._dialogs.download_consumption_template()
+
     def _style_copy_article_names(self) -> list[str]:
         return self._dialogs._style_copy_article_names()
 
@@ -735,6 +744,13 @@ class PanelApp:
         self.api.download_style_template = self.download_style_template  # type: ignore[attr-defined]
         self.api.choose_sample_import_file = self.choose_sample_import_file  # type: ignore[attr-defined]
         self.api.download_sample_template = self.download_sample_template  # type: ignore[attr-defined]
+        self.api.choose_consumption_file = self.choose_consumption_file  # type: ignore[attr-defined]
+        self.api.choose_consumption_list_file = (  # type: ignore[attr-defined]
+            self.choose_consumption_list_file
+        )
+        self.api.download_consumption_template = (  # type: ignore[attr-defined]
+            self.download_consumption_template
+        )
         self.api.download_oc_template = self.download_oc_template  # type: ignore[attr-defined]
         self.api.download_expense_template = self.download_expense_template  # type: ignore[attr-defined]
         self.api.export_expense_format = self.export_expense_format  # type: ignore[attr-defined]

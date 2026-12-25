@@ -259,6 +259,9 @@ def test_helper_trich_dung_so_luong_hien_co():
         "prepare-row",
         "skip-row",
     }
+    assert surface.consumption_actions() == {
+        "file", "scan", "template", "import", "start", "retry",
+    }
     assert surface.settings_controls() == {
         "focus-chrome-input",
         "open-excel-file-input",
@@ -309,6 +312,7 @@ def test_moi_nut_costing_deu_co_huong_dan():
 
 def test_moi_nut_tao_style_deu_co_huong_dan():
     missing = surface.style_actions() - surface.covered("actions")
+    missing |= surface.consumption_actions() - surface.covered("actions")
     assert not missing, f"Chưa có hướng dẫn cho nút Tạo Style: {sorted(missing)}"
 
 

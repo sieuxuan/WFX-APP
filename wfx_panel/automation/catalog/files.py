@@ -32,6 +32,7 @@ from wfx_panel.automation.catalog.article import (
     _article_page_for_code,
     _refresh_article_context,
 )
+from wfx_panel.automation.focus import activate_page
 from wfx_panel.automation.session import _session_is_active
 
 ARTICLE_FILE_TAB_INDEXES = (5, 6, 8, 9)
@@ -460,7 +461,7 @@ def scan_catalog_files(
                 article_code,
                 timeout_seconds=probe_seconds,
             )
-            article.bring_to_front()
+            activate_page(article)
             article_top = _ensure_article_techpack(article, article_top, log)
             return _scan_article_file_tabs(article, article_top, log)
 

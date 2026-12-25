@@ -291,9 +291,25 @@ def _costing_tab(**kwargs):
 
 def test_a_tab_the_user_cannot_see_is_never_chosen():
     hidden = _costing_tab(activity={"visible": False, "focused": False})
+    in_view = CostingPage(MiniFrame(Element("body")))
 
     with pytest.raises(PlaywrightTimeoutError, match="NOT_FOUND"):
-        context_module._active_costing_page(Context(hidden))
+        context_module._active_costing_page(Context(hidden, in_view))
+
+
+def test_the_only_costing_tab_is_used_when_the_whole_browser_is_covered(monkeypatch):
+    """Flow chạy nền không đưa Chrome lên nên Costing có thể đang bị che."""
+    monkeypatch.setattr(CostingPage, "evaluate", lambda self, script: (
+        self.activity if "hasFocus" in script else "hidden"
+    ))
+    off = {"visible": False, "focused": False}
+    only = _costing_tab(activity=off)
+    other = CostingPage(MiniFrame(Element("body")), activity=off)
+
+    assert context_module._active_costing_page(Context(other, only)) is only
+    assert only.activated == 0
+    with pytest.raises(PlaywrightTimeoutError, match="NOT_FOUND"):
+        context_module._active_costing_page(Context(only, _costing_tab(activity=off)))
 
 
 def test_a_tab_that_is_not_costing_at_all_is_never_chosen():

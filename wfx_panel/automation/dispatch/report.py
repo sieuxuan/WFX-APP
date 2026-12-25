@@ -32,6 +32,7 @@ from wfx_panel.automation.dispatch.constants import (
     _emit_progress,
 )
 from wfx_panel.automation.dispatch.status import DispatchFlowError
+from wfx_panel.automation.focus import open_work_page
 from wfx_panel.automation.runtime import (
     cancellation_deferred,
     checkpoint,
@@ -195,7 +196,7 @@ def _prepare_dispatch_workbook(
 ) -> Path:
     report_page: Page | None = None
     try:
-        report_page = context.new_page()
+        report_page = open_work_page(context)
         report_page.goto(
             REPORT_URL,
             wait_until="domcontentloaded",

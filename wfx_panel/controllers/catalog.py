@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from wfx_panel import constants
 from wfx_panel.coercion import boolean, bounded_int
 from wfx_panel.controllers import catalog_query
+from wfx_panel.controllers.catalog_consumption import ConsumptionUploadController
 from wfx_panel.controllers.catalog_files import ArticleFileController
 from wfx_panel.controllers.catalog_folders import CatalogFolderController
 from wfx_panel.controllers.catalog_style import StyleImportController
@@ -60,6 +61,7 @@ class CatalogController:
         self.folders = CatalogFolderController(self)
         self.costing = CostingController(self)
         self.style = StyleImportController(self)
+        self.consumption = ConsumptionUploadController(self)
         self.files_view = ArticleFileController(self)
         # Workbook Style chỉ tồn tại trong process qua token ngẫu nhiên. Mỗi
         # lần chạy chỉ chuẩn bị một dòng và luôn dừng trước Save.

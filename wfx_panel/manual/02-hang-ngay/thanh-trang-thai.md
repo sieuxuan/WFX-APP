@@ -16,8 +16,14 @@ hay không.
 ## Mẹo
 
 > [!meo]
-> Bật `Tự chuyển sang Chrome` nếu bạn muốn chuyển ngay sang cửa sổ WFX
-> khi bấm một nút thao tác.
+> Công tắc `Tự chuyển sang Chrome` mặc định tắt. Tác vụ chạy nền, kể cả khi
+> Chrome đang thu nhỏ, nên bạn cứ làm việc ở cửa sổ khác. Bật công tắc nếu bạn
+> muốn chuyển ngay sang cửa sổ WFX khi bấm một nút thao tác.
+
+> [!luuy]
+> Chrome vẫn có thể hiện lên khi ứng dụng mở trình duyệt, khi WFX mở cửa sổ mới
+> trong lúc bạn đang dùng Chrome, hoặc khi WFX hỏi và cần bạn bấm trả lời. Khi
+> tải xong, thư mục chứa file cũng tự mở.
 
 ## Gặp lỗi thì sao
 

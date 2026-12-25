@@ -247,7 +247,7 @@ function clearCatalogPreparation() {
 }
 
 function showCatalogSpace(space, { focus = true } = {}) {
-  const requested = ["costing", "styles"].includes(space) ? space : "search";
+  const requested = ["costing", "styles", "consumption"].includes(space) ? space : "search";
   const apparelSpaceAllowed =
     ($(".catalog-category")?.value || "") === CATALOG_DEFAULT_CATEGORY;
   catalogSpace = requested !== "search" && !apparelSpaceAllowed
@@ -276,6 +276,8 @@ function showCatalogSpace(space, { focus = true } = {}) {
     } else if (catalogSpace === "styles") {
       // `.catalog-style-group` là input hidden, không nhận focus.
       $(".catalog-style-group-summary")?.focus();
+    } else if (catalogSpace === "consumption") {
+      $('[data-consumption-action="file"]')?.focus();
     } else {
       $(".catalog-query")?.focus();
     }
@@ -353,6 +355,12 @@ function syncCatalogStepButtons() {
     styleSpaceButton.hidden = !supportsDefault;
     styleSpaceButton.disabled = busy || catalogFolderScanning;
   }
+  const consumptionSpaceButton = $('[data-catalog-space="consumption"]');
+  if (consumptionSpaceButton) {
+    consumptionSpaceButton.hidden = !supportsDefault;
+    consumptionSpaceButton.disabled = busy || catalogFolderScanning;
+  }
+  syncConsumptionActions();
   if (!supportsDefault && catalogSpace !== "search") {
     showCatalogSpace("search", { focus: false });
   }

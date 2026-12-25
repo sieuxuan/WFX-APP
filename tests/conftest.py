@@ -4,6 +4,7 @@ import pytest
 
 from tests.fakes.module_reflection import _binding_sites
 from wfx_panel import prefs, telemetry
+from wfx_panel.automation import focus
 
 
 @pytest.fixture(autouse=True)
@@ -11,6 +12,18 @@ def disable_production_telemetry_for_tests(monkeypatch):
     """Mọi test mặc định phải tuyệt đối im lặng với webhook production."""
     monkeypatch.delenv(telemetry.ENV_NAME, raising=False)
     monkeypatch.setattr(telemetry, "DEFAULT_WEBHOOK_URL", "")
+
+
+@pytest.fixture(autouse=True)
+def automation_runs_in_the_background(monkeypatch):
+    """Mặc định của app: flow không đưa Chrome lên trước."""
+    monkeypatch.setattr(focus, "_raise_browser", False)
+
+
+@pytest.fixture
+def raise_browser(automation_runs_in_the_background, monkeypatch):
+    """Người dùng đã bật ``Tự chuyển sang Chrome``."""
+    monkeypatch.setattr(focus, "_raise_browser", True)
 
 
 @pytest.fixture(autouse=True)

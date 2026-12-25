@@ -172,7 +172,7 @@ def test_new_pref_defaults(tmp_path):
     assert loaded["autostart"] is False
     assert loaded["start_hidden"] is False
     assert loaded["toast_enabled"] is True
-    assert loaded["focus_chrome_on_module"] is True
+    assert loaded["focus_chrome_on_module"] is False
     assert loaded["always_on_top"] is True
     assert "stick_to_browser" not in loaded
     assert loaded["admin_mode"] is False
@@ -511,7 +511,19 @@ def test_explicitly_disabled_autostart_stays_disabled(tmp_path):
 
 
 def test_focus_chrome_on_module_round_trip(tmp_path):
+    prefs.save_prefs(base_dir=tmp_path, focus_chrome_on_module=True)
+    assert prefs.load_prefs(base_dir=tmp_path)["focus_chrome_on_module"] is True
     prefs.save_prefs(base_dir=tmp_path, focus_chrome_on_module=False)
+    assert prefs.load_prefs(base_dir=tmp_path)["focus_chrome_on_module"] is False
+
+
+def test_focus_chrome_written_by_an_old_default_is_not_a_choice(tmp_path):
+    """Bản cũ ghi True cho mọi người dù họ chưa từng bật công tắc."""
+    (tmp_path / "prefs.json").write_text(
+        '{"focus_chrome_on_module": true}', encoding="utf-8"
+    )
+    assert prefs.load_prefs(base_dir=tmp_path)["focus_chrome_on_module"] is False
+    prefs.save_prefs(base_dir=tmp_path, theme="dark")
     assert prefs.load_prefs(base_dir=tmp_path)["focus_chrome_on_module"] is False
 
 

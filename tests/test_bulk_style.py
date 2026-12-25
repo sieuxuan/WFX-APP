@@ -685,8 +685,7 @@ def test_a_failing_folder_open_is_returned_unchanged(monkeypatch, world):
 
 
 def test_one_call_prepares_exactly_one_row_and_returns_to_the_user(
-    monkeypatch,
-    world,
+    monkeypatch, world, raise_browser
 ):
     _wire(monkeypatch, world)
 

@@ -84,6 +84,8 @@ METHOD_LABELS = {
     "prepare_sample_order": "Tạo Sample hàng loạt",
     "scan_sample_orders": "Lấy form từ Sample cũ",
     "scan_catalog_style_options": "Quét dropdown Style",
+    "scan_consumption_season": "Lấy Style theo Mùa",
+    "start_consumption_upload": "Upload Consumption",
 }
 
 ERROR_CODE_INFO = {
@@ -170,6 +172,17 @@ ERROR_CODE_INFO = {
     'STYLE_COPY_RESULT_DETACHED': ('Kết quả Style nguồn đã thay đổi', 'Tìm lại Style nguồn rồi chọn lại đúng dòng.'),
     'STYLE_FIELD_NOT_AVAILABLE': ('Không điền được một trường Style', 'Giữ form Article đang mở và bấm Báo lỗi để gửi log cho nhóm hỗ trợ.'),
     'STYLE_FILE_EMPTY': ('File Tạo Style chưa có dữ liệu', 'Điền ít nhất một dòng trong sheet Tạo Style rồi chọn lại file.'),
+    "CONSUMPTION_COMMENT_INVALID": ("Comment chưa hợp lệ", "Rút gọn Comment và bỏ ký tự | hoặc ~."),
+    "CONSUMPTION_FILE_INVALID": ("File Consumption chưa dùng được", "Chọn file Excel dưới 100 MB, tên không có ký tự ~, rồi thử lại."),
+    "CONSUMPTION_LIST_INVALID": ("Danh sách Style chưa hợp lệ", "Tải form, điền Style Code hoặc Style Name rồi nhập lại."),
+    "CONSUMPTION_SEASON_EMPTY": ("Không có Style thuộc Mùa này", "Kiểm tra cách viết Mùa trên WFX, ví dụ SS28 SMS."),
+    "CONSUMPTION_SEASON_FAILED": ("Chưa lấy được Style theo Mùa", "Thử lại sau giây lát hoặc dùng form danh sách Style."),
+    "CONSUMPTION_SEASON_REQUIRED": ("Chưa nhập Mùa", "Nhập Mùa giống trên WFX rồi bấm Lấy danh sách."),
+    "CONSUMPTION_SESSION_LOST": ("Mất phiên khi đang upload", "Đăng nhập lại rồi bấm Chạy tiếp; Style đã xong không upload lại."),
+    "CONSUMPTION_STYLE_REQUIRED": ("Chưa chọn Style để upload", "Chọn từ 1 đến 500 Style rồi bấm Bắt đầu."),
+    "CONSUMPTION_TEMPLATE_EXPORT_FAILED": ("Không tạo được form danh sách Style", "Đóng file cùng tên trong Excel hoặc chọn nơi lưu khác."),
+    "CONSUMPTION_UPLOAD_FAILED": ("Upload Consumption không chạy được", "Kiểm tra WFX rồi bấm chạy lại; app bỏ qua Style đã có file."),
+    "CONSUMPTION_UPLOAD_PARTIAL": ("Một số Style chưa upload được", "Xem lý do ở từng dòng rồi bấm Chạy lại dòng lỗi."),
     'STYLE_FILE_HEADERS_INVALID': ('Header file Tạo Style không đúng', 'Tải form mới và giữ nguyên tên, thứ tự các cột.'),
     'STYLE_FILE_INVALID': ('File Tạo Style không hợp lệ', 'Lưu lại bằng định dạng XLSX rồi chọn lại.'),
     'STYLE_FILE_TOO_LARGE': ('File Tạo Style quá lớn', 'Giảm số dòng hoặc dữ liệu thừa để file nhỏ hơn 15 MB.'),

@@ -23,6 +23,7 @@ from wfx_panel.automation.browser import (
     _chrome_is_ready,
     _connect_to_chrome,
 )
+from wfx_panel.automation.focus import activate_page, open_work_page
 from wfx_panel.automation.runtime import (
     checkpoint,
     claim_download,
@@ -162,7 +163,7 @@ def _open_report(page: Page, report: Mapping[str, str]) -> Page:
     # Report đã tải xong thì giữ nguyên DOM và lựa chọn cascade hiện tại. Đây
     # là fast-path quan trọng cho Shipment mở lại và Color đổi cấp tham số.
     if report_page is not None and _report_page_ready(report_page):
-        report_page.bring_to_front()
+        activate_page(report_page)
         _wait(report_page, 350)
         return report_page
 
@@ -174,7 +175,7 @@ def _open_report(page: Page, report: Mapping[str, str]) -> Page:
             None,
         )
     if report_page is None:
-        report_page = context.new_page()
+        report_page = open_work_page(context)
     report_page.goto(
         _report_url(report), wait_until="domcontentloaded", timeout=45_000
     )
@@ -187,7 +188,7 @@ def _open_report(page: Page, report: Mapping[str, str]) -> Page:
         f"{PARAMETER_TABLE} textarea"
     ).first.wait_for(state="visible", timeout=30_000)
     _wait(report_page, 350)
-    report_page.bring_to_front()
+    activate_page(report_page)
     return report_page
 
 

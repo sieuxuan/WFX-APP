@@ -686,7 +686,7 @@ def _wire_connect(monkeypatch, context, *, first_fails=False):
     return browsers
 
 
-def test_the_main_wfx_tab_is_preferred(monkeypatch):
+def test_the_main_wfx_tab_is_preferred(monkeypatch, raise_browser):
     other = _Page("https://wfx.test/WFX_Costing.aspx")
     main = _Page("https://wfx.test/wfx/default.aspx")
     context = _Context([other, main])

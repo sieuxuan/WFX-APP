@@ -27,7 +27,8 @@ Bản đồ nhanh — bốn tầng, phụ thuộc chỉ đi một chiều từ t
 - `wfx_panel/panel_api.py` — bridge `PanelAPI`: hạ tầng dùng chung (`_run` kèm
   khóa + lịch sử, phiên, Division, telemetry) và delegator mỏng sang controller.
 - `wfx_panel/controllers/` — một file cho mỗi màn nghiệp vụ: `catalog`,
-  `catalog_folders`, `catalog_style`, `catalog_files`, `costing`,
+  `catalog_folders`, `catalog_style`, `catalog_files`, `catalog_consumption`,
+  `costing`,
   `costing_options`, `oc`, `sale_asn`, `inventory` (RMPO + GRN), `modules`
   (List/New/Search dùng chung + GDN), `sample_import`, `reports`, `finance`, `directory`,
   `session`, `access`, `settings`, `jobs`. Mỗi controller sở hữu state nghiệp
@@ -41,7 +42,7 @@ Bản đồ nhanh — bốn tầng, phụ thuộc chỉ đi một chiều từ t
   method JavaScript gọi phải tồn tại trên `PanelAPI` hoặc `PanelApp`. Một
   delegator bị sót không làm test nào khác đỏ.
 - `wfx_panel/workbooks/` — `costing`, `oc`, `asn`, `sale_asn`, `style`,
-  `sample`, `costing_planner`. Python thuần, không chạm Playwright: đây là nơi test được
+  `sample`, `consumption`, `costing_planner`. Python thuần, không chạm Playwright: đây là nơi test được
   toàn bộ luật file Excel mà không cần Chrome.
 - `wfx_panel/stores/` — `article_library`, `style_options`, `reference_sync`,
   `report_parameters`, `sale_asn_buyers`: dữ liệu sống lâu hơn một phiên.
@@ -434,7 +435,24 @@ Mỗi nút trong module là một flow riêng:
    chờ lượt tải lại đó vẽ xong rồi mới gõ. Không có kết quả là kết quả bình
    thường: `MODULE_SEARCH_NO_RESULTS` nằm trong `_NON_ACTIONABLE_CODES` của
    `job_history` nên không hiện nút `Báo lỗi`.
-7. Khi chạy flow module, bridge backend phải được gọi trước; thao tác đưa Chrome
+7. Flow KHÔNG giành cửa sổ hay tab người dùng đang dùng. Công tắc `Tự chuyển
+   sang Chrome` (`prefs.focus_chrome_on_module`) mặc định TẮT; giá trị `true`
+   không kèm `focus_chrome_chosen` là mặc định của bản cũ nên coi là tắt.
+   `run_engine` đọc lại công tắc mỗi lượt. Mọi module chỉ được đi qua
+   `automation/focus.py`: `activate_page(page)` thay cho `bring_to_front()`,
+   `open_work_page(context)` thay cho `context.new_page()`. Khi tắt, hai hàm
+   này bật `Emulation.setFocusEmulationEnabled` cho đúng tab đó và popup mở
+   sau, và mở tab bằng `Target.createTarget background=true`. Đo trên Chrome
+   159 (23/12/2026): tab nền hoặc cửa sổ thu nhỏ không có emulation thì
+   `visibilityState=hidden`, `requestAnimationFrame` đứng và `locator.click()`
+   hết giờ; có emulation thì click/điền/chọn dropdown bình thường, cửa sổ vẫn
+   thu nhỏ. Lệnh emulation phải gửi không chờ: trang đang mở alert không trả
+   lời và `CDPSession.send` không có timeout. Ngoại lệ duy nhất được gọi
+   `bring_to_front()` là hộp thoại WFX đang chờ chính người dùng bấm
+   (`tests/test_background_focus.py` canh bằng AST). Khi cả trình duyệt bị
+   che/thu nhỏ và chỉ có đúng một tab Costing thì được dùng tab đó; nhiều tab
+   thì không đoán.
+   Khi công tắc bật, bridge backend vẫn phải được gọi trước; thao tác đưa Chrome
    lên foreground chạy song song và không nằm trên critical path. Poll trạng
    thái grid ở 150 ms, nhưng chỉ chấp nhận Floating Filter sau khi visible/enabled
    ổn định ít nhất 0,5 giây và đúng context để vừa nhanh vừa tránh grid cũ.
@@ -626,6 +644,32 @@ Các workflow riêng hiện có:
   là nguồn xác nhận và nhận được cả hai trường hợp. Sau khi xác định popup chứa
   form chọn New/Copy, mọi lần tìm editor, đọc dropdown, điền và Save chỉ dùng
   các frame thuộc popup đó, kể cả khi WFX tải lại editor sau Material Type.
+- Catalog có workspace `Upload Consumption` (chỉ Apparel): một file Excel vào
+  folder CONSUMPTION REQUEST của nhiều Style, tuần tự từng Style
+  (`automation/catalog/consumption.py`, `controllers/catalog_consumption.py`,
+  `workbooks/consumption.py`). Danh sách lấy theo Mùa hoặc từ form Excel hai cột
+  `Style Code`/`Style Name` (điền một cột là đủ; tên khớp nhiều Code thì báo
+  dòng, không đoán). Tra tên và đọc form chạy ngoài `_run()`.
+  Đo trên WFX thật (23/12/2026, chỉ đọc): `GetData` gọi được từ tab WFX chính,
+  lọc kết hợp `lblSeason` + `lnkArticleCode`, trần 100 dòng nên truy vấn đầy
+  phải chia nhỏ theo đầu Code. WFX trả các truy vấn cùng phiên lần lượt nên mỗi
+  truy vấn chờ tối đa 60 giây (`SS27` có 823 Style, mất khoảng 65 giây). Style chỉ mở được bằng `window.open` từ tab WFX
+  (điều hướng trực tiếp trả `ERR_ABORTED`), dùng tên cửa sổ riêng để không đụng
+  popup `ArticleDetail` của người dùng, và luôn tự đóng. Vị trí và id folder khác
+  nhau giữa các Style nên phải chọn theo tên `CONSUMPTION REQ…`; nhiều folder
+  khớp mà không có đúng một `-ALL` thì báo lỗi dòng. Dòng vừa gắn mang
+  `ObjectAttachmentID` âm và chỉ nằm trong trang; CHỈ được báo `uploaded` khi
+  dòng đúng tên có id dương. File trùng tên thì bỏ qua (`exists`), không ghi đè,
+  không bao giờ bấm Delete. WFX nối dữ liệu Save bằng `|`/`~` nên tên file và
+  Comment chứa hai ký tự này bị từ chối trước. Save bấm một lần trong
+  `cancellation_deferred()`; không thấy phản hồi thì mở lại folder đọc server,
+  vẫn không đọc được là `unconfirmed` (chạy lại an toàn nhờ luật trùng tên).
+  Một Style lỗi không dừng lượt. Phiên hết hạn vẫn còn menu và `GetData` vẫn trả
+  dữ liệu, chỉ mở Style mới hiện alert `Login expired`: chưa Save gì thì tải lại
+  tab WFX và trả `NOT_LOGGED_IN` để engine đăng nhập lại; đã bắt đầu Save thì trả
+  `CONSUMPTION_SESSION_LOST`, giữ kết quả từng dòng. `start_consumption_upload`
+  không được vào `LOGIN_EXPIRED_RETRY_METHODS`. File được chụp lại trước khi
+  chạy (`consumption-upload-cache`, xóa sau lượt). Không ghi tên file vào log.
 - Costing file chỉ áp dụng cho Apparel và luôn chạy hai phase:
   1. scan live + validate file + dry-run, cache plan bằng opaque token tối đa
      15 phút, chưa ghi WFX;
@@ -1043,6 +1087,8 @@ Các workflow riêng hiện có:
   Destination. Mặc định bật đủ ba; dữ liệu hỏng hoặc danh sách rỗng phải quay về
   đủ ba. Destination trống phải tự bỏ qua tiêu chí này cho đúng dòng đó, đồng
   thời không làm thay đổi cặp Country Of Destination/Final Destination mặc định.
+  Với J.LINDEBERG, PUMA và TRUEWERK (CORPORATE OFFICE - TRUEWERK), luôn
+  kiểm tra cả PO và Style khi tự chọn PO và ghi Order Details dù chỉ có một dòng.
   Vì Search PO của WFX là tìm chứa chuỗi, kết quả phải được lọc lại theo PO No.
   exact trước khi chọn. Kết quả tìm theo Style hoặc Destination cũng xác nhận
   mã PO từ bảng để ghép được nhóm. Nếu đã tìm theo PO và không có PO gốc
@@ -1087,8 +1133,6 @@ Các workflow riêng hiện có:
   cả đang trống hoặc đã chọn Buyer — phải reload chính frame `WFXSalesASN.aspx`
   rồi mới chọn Buyer để không dùng datasource PO stale.
   Các PO trước dùng
-  Với J.LINDEBERG, PUMA và TRUEWERK (CORPORATE OFFICE - TRUEWERK), luôn
-  kiểm tra cả PO và Style khi tự chọn PO và ghi Order Details dù chỉ có một dòng.
   `Add & Continue`; ở PO cuối phải giữ checkbox đang chọn và click đúng link
   `OK` bên trong cell action để WFX vừa add PO cuối vừa đóng popup. Không click
   theo tọa độ/viewport: Search, Add và action popup phải hoạt động khi WFX bị

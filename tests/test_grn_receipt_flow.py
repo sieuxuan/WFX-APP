@@ -321,7 +321,7 @@ class MenuPage(ContextPage):
 
 
 def test_opening_a_form_clicks_the_menu_then_waits_for_the_new_screen(
-    clock, monkeypatch
+    clock, monkeypatch, raise_browser
 ):
     opened = ContextFrame(_GRN_CONTEXT, clock)
     page = MenuPage(clock=clock)
