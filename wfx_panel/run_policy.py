@@ -103,6 +103,44 @@ AUTO_RELOGIN_EXCLUDED_METHODS = frozenset(
     {"login", "open_chrome", "maintain_session", "auto_prepare_catalog"}
 )
 
+# WFX báo hết phiên bằng alert giữa flow. Chỉ các flow mở màn/tìm/đọc dưới đây
+# được đăng nhập lại rồi chạy lại từ đầu. Flow có ghi dữ liệu KHÔNG nằm ở đây:
+# alert có thể đến sau một lượt ghi đã thành công, chạy lại là ghi trùng.
+# ``start_sale_asn_create`` tự nhận alert này ngay ở bước mở form New.
+LOGIN_EXPIRED_RETRY_METHODS = frozenset(
+    {
+        "browse_catalog",
+        "catalog_action",
+        "check_sample_files",
+        "find_buyer",
+        "find_buyer_reference",
+        "find_code",
+        "find_supplier",
+        "find_supplier_in_category",
+        "open_catalog_destination",
+        "open_gdn_status",
+        "open_module",
+        "open_module_new",
+        "open_oc_revision_report",
+        "open_sale_asn_new",
+        "open_sample_new",
+        "open_supplier_category",
+        "prepare_catalog",
+        "prepare_sale_asn_documents",
+        "scan_catalog_folders",
+        "scan_sale_asn_buyers",
+        "search_advance_pr",
+        "search_expense_invoice",
+        "search_grn",
+        "search_indent",
+        "search_oc",
+        "search_rmpo",
+        "search_sale_asn",
+        "search_sample",
+        "search_supplier_invoice",
+    }
+)
+
 NON_REPORTABLE_FAILURES = frozenset(
     {
         "GMPO_TAB_REQUIRED",
@@ -233,6 +271,7 @@ NON_REPORTABLE_FAILURES = frozenset(
         "OC_FAST_CONFIRM_UNCONFIRMED",
         "OC_REJECT_ALL_PROCESS_TIMEOUT",
         "OC_REJECT_ALL_REFUSED",
+        "OC_REJECT_ALL_TAB_REQUIRED",
         "OC_REJECT_ALL_UNCONFIRMED",
         "GDN_INVOICE_REQUIRED",
         "GDN_INVOICE_INVALID",

@@ -79,6 +79,7 @@ Nếu có nhiều dòng chứa phần số đó, ứng dụng yêu cầu nhập 
 |---|---|
 | Chưa chuẩn bị được nhập kho | Kiểm tra RMPO còn tồn tại, Supplier đúng và WFX đã tải xong. |
 | Đã tìm thấy RMPO nhưng chưa đọc được Supplier | Mở lại RMPO List, tìm lại dòng đó rồi thử lại. |
+| WFX không mở bảng chọn RMPO sau khi bấm Add | Kiểm tra Supplier trên form Sourcing ASN rồi bấm Add trên WFX. Nếu WFX vẫn không mở bảng, bấm `Báo lỗi`. |
 | Không thể tiếp tục sau Sourcing ASN | Kiểm tra Sourcing ASN đã được Confirm rồi thử lại. |
 | Không có Site | Kiểm tra Receipt Type, Supplier và kết quả Search trên GRN Pending. |
 | Site không có trong danh sách | Chọn lại Site, hoặc chọn `Đọc lại Site từ WFX` để lấy danh sách mới của Division hiện tại. |

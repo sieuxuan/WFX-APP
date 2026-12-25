@@ -66,7 +66,6 @@ function sandbox() {
     rerendered: [],
     escapeHtml: (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
-    syncCatalogKind: () => {},
     withButtonLoading: async (_button, run) => run(),
     renderCatalogResults: (result) => { context.rerendered.push(result); },
     articleSuggestionTimer: 0,

@@ -66,7 +66,10 @@ class AutomationRunEngine:
         # Dòng [STEP] gần nhất đã ghi: progress bắn theo từng dòng Excel, chỉ
         # ghi log khi bước/trạng thái/bộ đếm thật sự đổi.
         self._last_progress_log = ""
-
+        # Kiểm tra nền vừa báo không kết nối được Chrome (thường do một hộp
+        # thông báo WFX đang mở). Các lượt nền sau trong cùng đợt kẹt không thêm
+        # thông tin gì: log thật có 251 tin như vậy trong bốn ngày.
+        self.browser_stuck = False
 
     def _run(
         self,
@@ -132,7 +135,8 @@ class AutomationRunEngine:
         # Kiểm tra nền thành công phải im lặng tuyệt đối, nhưng khi nó hỏng thì
         # người dùng bị hỏi đăng nhập lại mà không có chỗ nào tra ra vì sao —
         # nên một lần hỏng vẫn phải để lại đúng một dòng lịch sử.
-        if record_job_on_failure and failed:
+        still_stuck = self._note_browser_stuck(method_name, code)
+        if record_job_on_failure and failed and not still_stuck:
             record_job = True
 
         screenshot = (
@@ -158,7 +162,9 @@ class AutomationRunEngine:
         # Google Sheet): lỗi cần hỗ trợ là automation_error, mọi lượt còn lại
         # là run_log. Riêng heartbeat thành công vẫn im lặng tuyệt đối.
         try:
-            if failed and code not in NON_REPORTABLE_FAILURES:
+            if still_stuck:
+                pass
+            elif failed and code not in NON_REPORTABLE_FAILURES:
                 self._report_automation_error(
                     method_name,
                     result,
@@ -185,6 +191,18 @@ class AutomationRunEngine:
 
         self._observe(method_name, result, elapsed, emit_result=emit_result)
         return {**result, **panel._session_status(), **panel._division_state()}
+
+    def _note_browser_stuck(self, method_name: str, code: str) -> bool:
+        """Theo dõi đợt kẹt kết nối; True khi lượt nền này chỉ lặp lại đợt cũ."""
+        stuck = code == "CDP_CONNECT_TIMEOUT"
+        if method_name != "maintain_session":
+            # Lượt của người dùng luôn được ghi và gửi đầy đủ.
+            if not stuck:
+                self.browser_stuck = False
+            return False
+        repeated = stuck and self.browser_stuck
+        self.browser_stuck = stuck
+        return repeated
 
     def _normalised_result(self, method_name: str, action: Callable[[], dict]) -> dict:
         """Chạy action và quy mọi kết cục về đúng một dict kết quả."""

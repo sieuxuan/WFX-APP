@@ -338,9 +338,13 @@ def load_prefs(base_dir: Path | None = None) -> dict:
         "favorite_module_ids": favorite_module_ids,
         "hotkey": stored_hotkey,
         "hotkey_label": hotkey_spec.format_label(stored_hotkey),
-        # Mặc định bật cho cài đặt mới. Giá trị False đã được người dùng lưu
-        # vẫn luôn được tôn trọng ở các lần chạy sau.
-        "autostart": data.get("autostart", True) is not False,
+        # Mặc định tắt; chỉ bật khi người dùng tự bật công tắc. Bản cũ mặc định
+        # bật và ghi True xuống file cùng mọi cài đặt khác, nên True không kèm
+        # ``autostart_chosen`` là mặc định cũ chứ không phải lựa chọn.
+        "autostart": (
+            data.get("autostart") is True and data.get("autostart_chosen") is True
+        ),
+        "autostart_chosen": data.get("autostart_chosen") is True,
         "start_hidden": data.get("start_hidden", False) is True,
         "toast_enabled": data.get("toast_enabled", True) is not False,
         "focus_chrome_on_module": data.get(
@@ -591,6 +595,8 @@ def _save_prefs_locked(
             "panel_offset_y": panel_offset_y,
         },
     )
+    if autostart is not None:
+        current["autostart_chosen"] = True
     if theme is not None:
         current["theme"] = theme if theme in {"light", "dark", "system"} else "light"
     if sale_asn_import_dir is not None:

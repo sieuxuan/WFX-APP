@@ -1,6 +1,6 @@
 """Luật gộp dòng Packing List riêng cho từng Buyer.
 
-Hai luật này khoá theo Buyer exact đọc từ dòng Sale ASN: chỉ ``J.LINDEBERG`` và
+Hai luật này khoá theo Buyer exact đọc từ dòng Sale ASN: ``J.LINDEBERG``, ``PUMA`` và
 ``CORPORATE OFFICE - TRUEWERK``. Buyer khác — kể cả BIRDDOGS dùng bộ header
 giống TRUEWERK — phải giữ nguyên từng dòng. Chỉ gộp khi cột đó có đúng một giá
 trị, để không làm mất số liệu."""
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import xml.etree.ElementTree as ET
+from itertools import groupby
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -24,6 +25,7 @@ from wfx_panel.workbooks.asn.cells import (
     _merge_range_is_free,
     _report_header_text,
 )
+from wfx_panel.workbooks.asn.invoice import _INVOICE_HEADERS
 from wfx_panel.workbooks.asn.ooxml import (
     MAIN_NS,
     _shared_strings,
@@ -43,6 +45,13 @@ _JL_PACKING_HEADERS = {
 
 
 _JL_PACKING_MEASUREMENTS = ("net_wt", "gross_wt", "carton", "cbm")
+
+_PUMA_PACKING_HEADERS = {
+    label: {"net": "net_wt", "gross": "gross_wt"}.get(key, key)
+    for key, labels in _INVOICE_HEADERS.items() if key != "qty"
+    for label in labels
+}
+_PUMA_PACKING_HEADERS.update({"puma po": "po", "puma po no": "po", "puma style": "style"})
 
 
 _TRUEWERK_PACKING_HEADERS = {
@@ -66,10 +75,72 @@ _JL_BUYER = "j.lindeberg"
 _TRUEWERK_BUYER = "corporate office - truewerk"
 
 
-def _merge_jl_packing_sheet(root: ET.Element, shared_strings: list[str]) -> bool:
-    """Gộp cột tổng của Packing List J.Lindeberg theo JL PO# + Style No."""
+def _align_jl_split_rows(block, columns, shared_strings, existing):
+    """Đặt dòng OC có bốn số 0 sau dòng chính cùng Style trong một PO liên tục."""
+    if len(block) < 2:
+        return
+    measurements = [columns[name] for name in _JL_PACKING_MEASUREMENTS]
+    by_style = {}
+    for index, (_, cells, style) in enumerate(block):
+        values = tuple(
+            _cell_text(cells[col], shared_strings).strip() if col in cells else ""
+            for col in measurements
+        )
+        by_style.setdefault(style, []).append((index, values))
+
+    # Chỉ di chuyển dòng phụ khi có duy nhất một bộ số liệu đầy đủ.
+    destinations = {}
+    for entries in by_style.values():
+        zeros = [i for i, values in entries if all(map(_is_zero_measurement, values))]
+        if not zeros:
+            continue
+        main = [(i, values) for i, values in entries if i not in zeros]
+        if len({values for _, values in main}) != 1:
+            continue
+        if any(not value or _is_zero_measurement(value) for value in main[0][1]):
+            continue
+        destinations.update(dict.fromkeys(zeros, main[-1][0]))
+    if not destinations:
+        return
+
+    numbers = [int(row.attrib["r"]) for row, _, _ in block]
+    # Giữ nguyên khung SSRS. Chỉ hoán đổi các dòng có cùng bố cục gộp ngang.
+    layouts = {number: set() for number in numbers}
+    for left, right, start, end in existing:
+        if start > numbers[-1] or end < numbers[0]:
+            continue
+        if start != end or any(left <= col <= right for col in measurements):
+            return
+        layouts[start].add((left, right))
+    if any(layout != layouts[numbers[0]] for layout in layouts.values()):
+        return
+
+    order = sorted(range(len(block)), key=lambda i: (destinations.get(i, i), i in destinations))
+    # Không nhân số liệu khi các dòng chính vẫn bị ngăn bởi Style khác.
+    for i in destinations:
+        style = block[i][2]
+        positions = [pos for pos, j in enumerate(order) if block[j][2] == style]
+        if positions[-1] - positions[0] + 1 != len(positions):
+            return
+    original = list(block)
+    contents = [list(row) for row, _, _ in original]
+    for pos, source in enumerate(order):
+        row = block[pos][0]
+        _, cells, style = original[source]
+        row[:] = contents[source]
+        for cell in cells.values():
+            cell.set("r", re.sub(r"\d+$", str(numbers[pos]), cell.attrib["r"]))
+        if source in destinations:
+            main_cells = original[destinations[source]][1]
+            for col in measurements:
+                _copy_cell_value(main_cells[col], cells[col])
+        block[pos] = (row, cells, style)
+
+
+def _merge_jl_packing_sheet(root: ET.Element, shared_strings: list[str], *, puma: bool = False) -> bool:
+    """Gộp cột tổng của Packing List theo PO + Style, dùng đúng header của Buyer."""
     sheet_data = root.find(_tag(MAIN_NS, "sheetData"))
-    if sheet_data is None:
+    if sheet_data is None or sheet_data.find(".//" + _tag(MAIN_NS, "f")) is not None:
         return False
     rows = sorted(
         sheet_data.findall(_tag(MAIN_NS, "row")),
@@ -77,17 +148,16 @@ def _merge_jl_packing_sheet(root: ET.Element, shared_strings: list[str]) -> bool
     )
     header_index = -1
     columns: dict[str, int] = {}
+    headers = _PUMA_PACKING_HEADERS if puma else _JL_PACKING_HEADERS
+    normalize = _report_header_text if puma else _header_text
     for index, row in enumerate(rows):
-        labels = {
-            _header_text(_cell_text(cell, shared_strings)): column
+        matches = [
+            (headers[label], column)
             for column, cell in _cell_map(row).items()
-        }
-        candidate = {
-            key: labels[label]
-            for label, key in _JL_PACKING_HEADERS.items()
-            if label in labels
-        }
-        if len(candidate) == len(_JL_PACKING_HEADERS):
+            if (label := normalize(_cell_text(cell, shared_strings))) in headers
+        ]
+        candidate = dict(matches)
+        if len(matches) == len(candidate) == len(_JL_PACKING_HEADERS):
             header_index, columns = index, candidate
             break
     if header_index < 0:
@@ -116,28 +186,28 @@ def _merge_jl_packing_sheet(root: ET.Element, shared_strings: list[str]) -> bool
             for cell in cells[1:]:
                 _clear_merged_cell_value(cell)
 
-    group: list[tuple[ET.Element, dict[int, ET.Element]]] = []
-    previous_row = 0
-    previous_key: tuple[str, str] | None = None
+    def finish_po():
+        _align_jl_split_rows(block, columns, shared_strings, existing)
+        for _, items in groupby(block, key=lambda item: item[2]):
+            merge_group([(row, cells) for row, cells, _ in items])
+        block.clear()
+
+    block = []
+    previous_row, previous_po = 0, ""
     for row in rows[header_index + 1 :]:
         row_number = int(row.get("r", "0"))
         cell_map = _cell_map(row)
         po_cell, style_cell = cell_map.get(columns["po"]), cell_map.get(columns["style"])
-        key = (
+        po, style = (
             _cell_text(po_cell, shared_strings).strip() if po_cell is not None else "",
             _cell_text(style_cell, shared_strings).strip() if style_cell is not None else "",
         )
-        if not key[0] or not key[1] or row_number != previous_row + 1 or key != previous_key:
-            merge_group(group)
-            group = []
-        if key[0] and key[1]:
-            group.append((row, cell_map))
-            previous_key = key
-            previous_row = row_number
-        else:
-            previous_key = None
-            previous_row = 0
-    merge_group(group)
+        if block and (not style or row_number != previous_row + 1 or po != previous_po):
+            finish_po()
+        if po and style:
+            block.append((row, cell_map, style))
+        previous_row, previous_po = row_number, po
+    finish_po()
     if not new_ranges:
         return False
 
@@ -161,8 +231,10 @@ def _merge_jl_packing_sheet(root: ET.Element, shared_strings: list[str]) -> bool
     return True
 
 
-def _merge_jl_packing_measurements(target: Path, *, members: set[str] | None = None) -> None:
-    """Áp dụng gộp tổng J.Lindeberg, chỉ cho sheet có đủ header đặc trưng."""
+def _merge_jl_packing_measurements(
+    target: Path, *, members: set[str] | None = None, puma: bool = False,
+) -> None:
+    """Áp dụng gộp tổng J.Lindeberg hoặc PUMA khi đủ header."""
     with ZipFile(target, "r") as source:
         shared_strings = _shared_strings(source)
         replacements: dict[str, bytes] = {}
@@ -172,7 +244,7 @@ def _merge_jl_packing_measurements(target: Path, *, members: set[str] | None = N
             if not re.fullmatch(r"xl/worksheets/sheet\d+\.xml", info.filename):
                 continue
             root = _xml(source.read(info.filename))
-            if _merge_jl_packing_sheet(root, shared_strings):
+            if _merge_jl_packing_sheet(root, shared_strings, puma=puma):
                 replacements[info.filename] = _xml_bytes(root)
         if not replacements:
             return

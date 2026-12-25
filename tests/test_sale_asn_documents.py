@@ -3,6 +3,7 @@ from io import BytesIO
 
 import pytest
 from openpyxl import Workbook
+from playwright.sync_api import sync_playwright
 
 import wfx_panel.automation.sale_asn_documents as sale_asn_documents
 from tests.fakes.module_reflection import patch_automation
@@ -201,6 +202,27 @@ def test_download_report_aborts_in_page_fetch_when_stop_reaches_checkpoint(
         )
 
     assert frame.cleaned is True
+
+
+def test_docs_reads_buyer_when_grid_repeats_header_and_column_id():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chrome", headless=True)
+        try:
+            page = browser.new_page()
+            page.set_content("""
+                <div class="ag-header-cell" col-id="Buyer">Buyer</div>
+                <div class="ag-header-cell" col-id="BuyerOrderRef">Buyer Order Ref</div>
+                <div class="ag-row" row-index="0">
+                  <div class="ag-cell" col-id="BuyerOrderRef">PO132977</div>
+                  <div class="ag-cell" col-id="Buyer" aria-label="Buyer">J.LINDEBERG</div>
+                  <div class="ag-cell" col-id="InvoiceNo">1861.26.PS.PSHK</div>
+                </div>
+            """)
+            rows = page.locator("body").evaluate(_SALE_ASN_ROWS_JS)["rows"]
+            assert rows[0]["invoice_no"] == "1861.26.PS.PSHK"
+            assert rows[0]["buyer"] == "J.LINDEBERG"
+        finally:
+            browser.close()
 
 
 def test_report_kind_validation_rejects_packing_list_as_buyer_invoice(tmp_path):

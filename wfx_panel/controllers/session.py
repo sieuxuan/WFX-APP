@@ -26,7 +26,11 @@ if TYPE_CHECKING:
 
 from wfx_panel.automation import runtime as automation_runtime
 from wfx_panel.automation.runtime import RUNTIME as AUTOMATION_RUNTIME
-from wfx_panel.run_policy import AUTO_RELOGIN_EXCLUDED_METHODS
+from wfx_panel.run_policy import (
+    AUTO_RELOGIN_EXCLUDED_METHODS,
+    LOGIN_EXPIRED_RETRY_METHODS,
+    SESSION_LOST,
+)
 
 # WFX đã trả lời rõ là không cho bộ credential này vào (sai mật khẩu, khóa,
 # OTP, captcha, bắt đổi mật khẩu). Tự đăng nhập lại bằng đúng bộ đó chỉ thêm
@@ -348,7 +352,7 @@ class SessionController:
     ) -> dict:
         """Khôi phục Chrome/phiên rồi retry toàn bộ action đúng một lần."""
         panel = self._panel
-        result = action()
+        result = self._attempt(method_name, action)
         if (
             method_name in AUTO_RELOGIN_EXCLUDED_METHODS
             or not isinstance(result, dict)
@@ -391,7 +395,7 @@ class SessionController:
                 "[BROWSER] Đã mở lại trình duyệt và khôi phục phiên; "
                 "tiếp tục tác vụ hiện tại."
             )
-            return action()
+            return self._attempt(method_name, action)
         if code != "NOT_LOGGED_IN":
             return result
         restored = self._restore_expired_session()
@@ -399,7 +403,45 @@ class SessionController:
             return result
         if not restored.get("ok"):
             return restored
-        return action()
+        return self._attempt(method_name, action)
+
+    def _attempt(self, method_name: str, action: Callable[[], dict]) -> dict:
+        """Chạy action một lần, nêu đúng nguyên nhân nằm ngoài tầm nhìn của flow.
+
+        Từng flow tự đổi ``TimeoutError`` thành mã của nó (``CATALOG_NOT_OPEN``,
+        ``CATALOG_FOLDER_OPEN_TIMEOUT``…) nên hai nguyên nhân chung bị che mất:
+        chưa hề kết nối được Chrome, và WFX vừa báo hết phiên bằng alert.
+        """
+        automation_runtime.begin_attempt(
+            quick_connect=(
+                method_name == "maintain_session"
+                and self._panel._engine.browser_stuck
+            )
+        )
+        result = action()
+        if not isinstance(result, dict) or result.get("ok"):
+            return result
+        code = str(result.get("code") or "")
+        if code in SESSION_LOST:
+            return result
+        timeout = automation_runtime.never_connected()
+        if timeout is not None and code != "CDP_CONNECT_TIMEOUT":
+            return {
+                **result,
+                "code": "CDP_CONNECT_TIMEOUT",
+                "message": str(timeout),
+                "failed_stage": "connect_browser",
+            }
+        if (
+            method_name in LOGIN_EXPIRED_RETRY_METHODS
+            and automation_runtime.login_expired()
+        ):
+            return {
+                **result,
+                "code": "NOT_LOGGED_IN",
+                "message": "Phiên WFX đã hết hạn. Hãy đăng nhập lại.",
+            }
+        return result
 
     def _session_status(self) -> dict:
         """Trạng thái phiên đã quan sát, không thực hiện thêm I/O tới Chrome."""

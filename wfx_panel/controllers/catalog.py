@@ -362,17 +362,11 @@ class CatalogController:
         if (
             request.filter_kind == "buyer_reference"
             and request.category_name != "Apparel"
-        ) or (
-            request.filter_kind == "article_name"
-            and request.category_name == "Apparel"
         ):
             return {
                 "ok": False,
                 "code": "INVALID_FILTER",
-                "message": (
-                    "Apparel tìm theo Buyer Reference; "
-                    "Category khác tìm theo Article Name."
-                ),
+                "message": "Buyer Reference chỉ có ở Category Apparel.",
             }
         if not request.query:
             return {
@@ -648,7 +642,7 @@ class CatalogController:
         filter_kind: str,
         query: str,
     ) -> tuple[str, str]:
-        """Đổi kiểu ``auto`` của ô tìm gộp thành Code/Buyer Ref/Article Name."""
+        """Đổi kiểu ``auto`` của ô tìm gộp thành Code/Article Name."""
         kind = str(filter_kind or "").strip().casefold()
         value = str(query or "").strip()
         if kind != catalog_query.AUTO_KIND:
@@ -771,7 +765,7 @@ class CatalogController:
             kind = (
                 "code"
                 if catalog_query.looks_like_code(category, value)
-                else catalog_query.secondary_kind(category)
+                else catalog_query.NAME_KIND
             )
         if len(value) < 2:
             return {

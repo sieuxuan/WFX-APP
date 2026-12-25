@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from typing import Any
+from urllib.parse import urlsplit
 
 from wfx_panel.automation._common import (
     Frame,
@@ -141,6 +142,7 @@ def _wait_new_context_frame(
     selectors: Sequence[str],
     *,
     timeout_s: float = 40,
+    failure: str = "WFX chưa mở đúng màn hình sau khi click menu.",
 ) -> Frame:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
@@ -156,9 +158,37 @@ def _wait_new_context_frame(
                 return frame
         frames = _context_frames(context)
         _wait(frames[0] if frames else context.pages[0], 150)
-    raise PlaywrightTimeoutError(
-        "WFX chưa mở đúng màn hình sau khi click menu."
-    )
+    raise PlaywrightTimeoutError(failure)
+
+
+def _describe_open_frames(
+    context: Any,
+    page_ids: set[int],
+    snapshots: dict[int, tuple[Frame | None, str]],
+    selector: str,
+) -> str:
+    """Tên trang của các frame đã đổi, để log nói được WFX đang mở gì.
+
+    Chỉ ghi tên file ``.aspx``: phần còn lại của URL mang mã chứng từ.
+    """
+    parts: list[str] = []
+    for frame in _context_frames(context):
+        name = urlsplit(str(frame.url or "")).path.rsplit("/", 1)[-1]
+        if not name.casefold().endswith(".aspx"):
+            continue
+        snapshot = snapshots.get(id(frame))
+        changed = (
+            id(frame.page) not in page_ids
+            or snapshot is None
+            or _document_changed(frame, snapshot)
+        )
+        has_section = _frame_has_context(frame, (selector,))
+        if changed or has_section:
+            parts.append(
+                f"{name}({'mới' if changed else 'cũ'}"
+                f"{', có bảng' if has_section else ''})"
+            )
+    return ", ".join(parts[:12]) or "không có màn nào thay đổi"
 
 
 def _find_context_frame(

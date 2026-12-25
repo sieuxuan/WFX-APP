@@ -13,6 +13,7 @@ import pytest
 
 from tests.fakes.automation_boundary import FakePage, WfxWorld, wire_automation
 from tests.fakes.module_reflection import patch_automation
+from tests.fakes.sale_asn_search import wire_search_requests
 from tests.fakes.wfx_dom import install_fake_clock
 from wfx_panel.automation import sale_asn_documents as docs
 from wfx_panel.automation.sale_asn_documents.constants import (
@@ -77,6 +78,7 @@ def _wire_until_docs(monkeypatch, world, docs_frame, docs_page):
     patch_automation(
         monkeypatch, docs, "_apply_module_search", lambda *_a, **_k: None
     )
+    wire_search_requests(monkeypatch, docs)
     patch_automation(
         monkeypatch,
         docs,

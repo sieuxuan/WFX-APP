@@ -41,6 +41,7 @@ from wfx_panel.automation.sale_asn_create.line_mapping import (
     _can_match_po_group,
     _line_group,
     _remember_line_selection,
+    _require_order_style,
     _rows_with_wfx_po,
     _selection_row_ids,
     _separate_line_groups,
@@ -158,6 +159,8 @@ def run_sale_asn_create(
     bindings = line_bindings if line_bindings is not None else (
         draft.setdefault("line_bindings", {}) if draft is not None else {}
     )
+    if _require_order_style(buyer):
+        rows = [{**row, "_require_style": True} for row in rows]
     separate_groups = _separate_line_groups(rows)
     po_index = max(0, int(start_index))
     location = "Kết nối WFX"

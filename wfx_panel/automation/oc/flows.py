@@ -75,6 +75,14 @@ def reject_all_oc_pending(
                 else "Phiên WFX chưa đăng nhập hoặc đã hết hạn."
             )
             return _result(False, code, message)
+        if code == "OC_REJECT_ALL_TAB_REQUIRED":
+            return _result(
+                False,
+                code,
+                "Hãy mở EDI Buyer PO trên WFX và chọn tab New hoặc Revision "
+                "trước khi bấm Reject All.",
+                rejection_submitted=False,
+            )
         raise
     except PlaywrightTimeoutError as error:
         return _result(

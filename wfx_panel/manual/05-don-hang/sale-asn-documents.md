@@ -53,11 +53,19 @@ Excel để gửi hoặc lưu trữ.
 > để bảo toàn số liệu tính toán.
 
 > [!meo]
-> Với Packing List J.Lindeberg có header `JL PO#`, các dòng liền nhau cùng PO và
+> Docs nhận diện J.Lindeberg theo tên `J.LINDEBERG` hoặc mã `JLD` trên Sale ASN List.
+> Với Packing List có header `JL PO#`, các dòng liền nhau cùng PO và
 > Style sẽ tự gộp dọc Net Wt, Gross Wt, No of Carton và CBM khi số liệu giống nhau.
+> Nếu WFX tách OC, app đưa dòng có cả bốn chỉ số bằng 0 về cuối nhóm cùng Style
+> trong cùng một dải PO liên tục khi có duy nhất một bộ số liệu đầy đủ.
+> Mỗi dòng vẫn giữ màu và số lượng riêng.
+> PUMA (mã `PUM`) dùng cùng quy tắc khi có đủ cột PO, Style và bốn chỉ số đóng gói.
+> Cả J.LINDEBERG, PUMA và TRUEWERK đều giữ riêng các Style khác nhau trong cùng PO.
+> Nếu Packing List chưa gộp, xem Buyer trong Log của lần chạy Docs. Khi không
+> đọc được Buyer, hãy hiện cột Buyer trong Sale ASN List rồi chạy lại Docs.
 
 > [!meo]
-> Với Packing List CORPORATE OFFICE - TRUEWERK, cặp dòng liền nhau cùng Style có
+> Với Packing List CORPORATE OFFICE - TRUEWERK (mã `TW`), cặp dòng liền nhau cùng Style có
 > PO gốc và PO hậu tố `ADD` hoặc `- ADD` tự gộp dọc Net-Weight, Gross-Weight,
 > Qty Cartons và CBM khi mỗi cột chỉ có một giá trị khác 0. Giá trị đó tự được đưa
 > lên ô đầu vùng gộp, dù đang nằm ở dòng PO hay `ADD`; Qty/Unit được giữ riêng.

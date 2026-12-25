@@ -172,7 +172,7 @@ function bind() {
     const row = event.target.closest("[data-suggestion-value]");
     if (!row) return;
     const exactArticleCode = String(row.dataset.articleCode || "").trim();
-    // Buyer Reference/Article Name chỉ là cách tìm gợi ý. Khi user đã chọn
+    // Article Name chỉ là cách tìm gợi ý. Khi user đã chọn
     // một dòng cụ thể, điền exact Article Code: ô tìm gộp nhận ra Code khớp
     // thư viện nên WFX không trả lại danh sách gần giống bắt chọn lần hai.
     $(".catalog-query").value =
@@ -430,7 +430,6 @@ function bind() {
     loadCatalogRecent();
     catalogFolderEditorOpen = false;
     $(".catalog-folder-search").value = "";
-    syncCatalogKind();
     syncCatalogStepButtons();
     autoPrepareCatalog();
   });

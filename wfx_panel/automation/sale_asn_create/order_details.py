@@ -81,7 +81,11 @@ _MARK_ORDER_GRID_CELL_JS = r"""spec => {
     };
     const wanted = poKey(spec.po_no);
     const wantedStyle = fold(spec.style_no);
-    const rows = [...table.querySelectorAll('tr.trContent')];
+    const rowMatchesStyle = row => matchesStyle(wantedStyle, fold(cellText(row.querySelector(
+        'td#colStyle, td#colStyleNo, td#colBuyerStyleRef, td[id*="Style"]'
+    ))));
+    const rows = [...table.querySelectorAll('tr.trContent')]
+        .filter(row => !spec.require_style || rowMatchesStyle(row));
     const rowPoKey = row => poKey(cellText(row.querySelector('#colOrderRefNum')));
     let poCandidates = rows.filter(row =>
         rowPoKey(row) === wanted
@@ -91,13 +95,8 @@ _MARK_ORDER_GRID_CELL_JS = r"""spec => {
             rowPoKey(row) === `${wanted} add`
         );
     }
-    let candidates = poCandidates.length > 1 && wantedStyle
-        ? poCandidates.filter(row => {
-            const styleCell = row.querySelector(
-                'td#colStyle, td#colStyleNo, td#colBuyerStyleRef, td[id*="Style"]'
-            );
-            return matchesStyle(wantedStyle, fold(cellText(styleCell)));
-        })
+    let candidates = !spec.require_style && poCandidates.length > 1 && wantedStyle
+        ? poCandidates.filter(rowMatchesStyle)
         : poCandidates;
     if (spec.row_id) candidates = candidates.filter(row => row.id === spec.row_id);
     if (spec.first_match && candidates.length > 1) {
@@ -215,6 +214,10 @@ _ORDER_FIELD_LABELS = {
 }
 
 
+ORDER_CELL_EDITOR_WAIT_SECONDS = 2.0
+ORDER_TABLE_VISIBLE_SECONDS = 15.0
+
+
 def _edit_marked_table_cell(
     frame: Frame, value: str, *, exact_text: bool = False
 ) -> str:
@@ -227,9 +230,15 @@ def _edit_marked_table_cell(
         action = target.locator(
             ".lblEditable, .lblEditDatePicker, [contenteditable='true']"
         ).first
-        if not action.count():
-            raise RuntimeError("SALE_ASN_FIELD_NOT_EDITABLE:editor-not-found")
-        action.click(timeout=3_000)
+        # Ngay sau Copy Below hoặc lượt ghi trước, WFX vẽ lại ô: có lúc ô chưa
+        # có nhãn sửa. Chỉ kết luận "không cho sửa" khi vẫn vậy sau 2 giây.
+        deadline = time.monotonic() + ORDER_CELL_EDITOR_WAIT_SECONDS
+        while not action.count() and not editor.count():
+            if time.monotonic() >= deadline:
+                raise RuntimeError("SALE_ASN_FIELD_NOT_EDITABLE:editor-not-found")
+            _wait(frame, 120)
+        if not editor.count():
+            action.click(timeout=3_000)
         editor = target.locator(
             "input:not([type='hidden']), textarea, [contenteditable='true']"
         ).first
@@ -259,6 +268,7 @@ def _set_order_grid_cell(
     *,
     allow_add: bool = False,
     first_match: bool = False,
+    require_style: bool = False,
     row_id: str = "",
     exact_text: bool = False,
 ) -> None:
@@ -275,6 +285,7 @@ def _set_order_grid_cell(
                 "column_id": column_id,
                 **({"allow_add": True} if allow_add else {}),
                 **({"first_match": True} if first_match else {}),
+                **({"require_style": True} if require_style else {}),
                 **({"row_id": row_id} if row_id else {}),
             },
         )
@@ -301,7 +312,7 @@ def _order_row_is_present(
     present: set[str | tuple[str, str]],
 ) -> bool:
     po_key, style_key = _order_row_identity(row)
-    if (po_key, style_key) in present or po_key in present:
+    if (po_key, style_key) in present or (not row.get("_require_style") and po_key in present):
         return True
     if not style_key:
         return any(
@@ -344,7 +355,13 @@ def _wait_order_grid(
     allow_incomplete: bool = False,
 ) -> set[tuple[str, str]]:
     table = frame.locator(ORDER_GRID_SELECTOR).first
-    table.wait_for(state="visible", timeout=int(timeout_s * 1_000))
+    # Log thật: bấm Tiếp tục ngay sau một lượt lỗi, WFX còn đang vẽ lại bảng nên
+    # chờ 3 giây là hụt; bấm lại lần nữa thì chạy hết. Bảng có sẵn thì không tốn
+    # thêm thời gian nào.
+    table.wait_for(
+        state="visible",
+        timeout=int(max(timeout_s, ORDER_TABLE_VISIBLE_SECONDS) * 1_000),
+    )
     expected = [dict(row) for row in rows if _po_key(row.get("po_no"))]
     deadline = time.monotonic() + timeout_s
     present: set[tuple[str, str]] = set()
@@ -679,8 +696,25 @@ def _resolve_separate_order_lines(
 
 
 def _set_cargo_ready_date(frame: Frame, cell: Locator, value: str) -> None:
-    if not _table_value_matches(value, cell.evaluate(_READ_TABLE_CELL_JS)):
-        _edit_marked_table_cell(frame, value)
+    """Ghi ngày vào đúng ô; bảng vẽ lại giữa chừng thì đánh dấu lại ô đó."""
+    row_id = None
+    for attempt in range(1, ORDER_CELL_EDIT_ATTEMPTS + 1):
+        if _table_value_matches(value, cell.evaluate(_READ_TABLE_CELL_JS)):
+            return
+        marked = cell.evaluate(_MARK_CARGO_READY_DATE_CELL_JS)
+        if not marked.get("ok"):
+            raise RuntimeError(f"SALE_ASN_TABLE_MAPPING_FAILED:{marked.get('reason')}")
+        if row_id is not None and marked.get("row_id") != row_id:
+            # Ô được chỉ bằng thứ tự dòng: thứ tự đổi thì không được ghi tiếp.
+            raise RuntimeError("SALE_ASN_TABLE_MAPPING_FAILED:row-not-found")
+        row_id = marked.get("row_id")
+        try:
+            _edit_marked_table_cell(frame, value)
+            return
+        except PlaywrightTimeoutError:
+            if attempt == ORDER_CELL_EDIT_ATTEMPTS:
+                raise
+            _wait(frame, 500)
 
 
 def _copy_cargo_ready_date(frame: Frame, cells: Locator, value: str, count: int) -> Sequence[int]:
@@ -756,7 +790,9 @@ def _fill_order_cargo_ready_dates(
         if not matches:
             # PO hậu tố ADD kế thừa ngày của PO gốc nếu file không ghi ngày riêng.
             matches = [item for item in dates if item[0] == po_key.removesuffix(" add")]
-        if len(matches) > 1 and style_key:
+        if rows and rows[0].get("_require_style"):
+            matches = [item for item in matches if _order_style_matches(item[1], style_key)]
+        elif len(matches) > 1 and style_key:
             matches = [item for item in matches if not item[1] or _order_style_matches(item[1], style_key)]
         specific_dates = {item[2] for item in matches}
         with _filling_cell(marked, "Cargo Ready Date"):
@@ -866,6 +902,7 @@ def _fill_order_details(
                     value,
                     allow_add=f"{_po_key(row.get('po_no'))} add" not in separate_pos,
                     first_match=True,
+                    **({"require_style": True} if row.get("_require_style") else {}),
                     **({"exact_text": True} if exact_text else {}),
                     **({"row_id": str(targets[int(row["source_row"])][0]["row_id"])}
                        if int(row.get("source_row") or 0) in targets else {}),

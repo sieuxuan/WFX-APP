@@ -295,6 +295,52 @@ def test_runtime_retries_cdp_timeout_once(monkeypatch, retry_succeeds):
         worker.shutdown()
 
 
+def _always_times_out(attempts):
+    def connect(_endpoint, *, timeout, no_defaults):
+        attempts.append(timeout)
+        raise PlaywrightTimeoutError("BrowserType.connect_over_cdp: Timeout exceeded")
+
+    return SimpleNamespace(chromium=SimpleNamespace(connect_over_cdp=connect))
+
+
+def test_a_second_step_does_not_wait_for_a_stuck_browser_again():
+    worker = runtime.AutomationRuntime()
+    attempts = []
+    client = _always_times_out(attempts)
+
+    def flow():
+        for _ in range(3):
+            with pytest.raises(runtime.CDPConnectTimeout):
+                worker.connect_browser(client, "http://127.0.0.1:9222")
+        assert worker.never_connected is not None
+
+    try:
+        worker.execute(flow)
+        assert attempts == [10_000, 20_000]
+        # Lượt chạy sau là một lượt mới: phải thử lại thật.
+        worker.execute(flow)
+        assert attempts == [10_000, 20_000] * 2
+    finally:
+        worker.shutdown()
+
+
+def test_a_quick_connect_skips_the_long_retry():
+    worker = runtime.AutomationRuntime()
+    attempts = []
+
+    def flow():
+        worker.begin_attempt(quick_connect=True)
+        with pytest.raises(runtime.CDPConnectTimeout):
+            worker.connect_browser(_always_times_out(attempts), "http://127.0.0.1:9222")
+
+    try:
+        worker.execute(flow)
+    finally:
+        worker.shutdown()
+
+    assert attempts == [10_000]
+
+
 def test_cancellation_survives_workflow_except_exception_handlers():
     """Mọi workflow kết thúc bằng ``except Exception`` để đổi lỗi kỹ thuật thành
     mã nghiệp vụ. Stop không được bị các handler đó nuốt, nếu không người dùng

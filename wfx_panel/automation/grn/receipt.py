@@ -37,6 +37,7 @@ from wfx_panel.automation.grn.controls import (
     _wait_loading_finished,
 )
 from wfx_panel.automation.grn.frames import (
+    _describe_open_frames,
     _find_context_frame,
     _open_menu_form,
     _resolve_rmpo,
@@ -84,13 +85,25 @@ def _prepare_sourcing_asn(
         'xpath=//*[@id="sectionSupplierASNShipmentDetail"]/tbody/tr/td[2]/span/div[1]',
         "Add",
     )
-    popup = _wait_new_context_frame(
-        context,
-        page_ids,
-        snapshots,
-        ("#sectionRMPOList",),
-        timeout_s=40,
-    )
+    _write_log(log, "[GRN] Đã bấm Add; đang chờ bảng chọn RMPO...")
+    try:
+        popup = _wait_new_context_frame(
+            context,
+            page_ids,
+            snapshots,
+            ("#sectionRMPOList",),
+            timeout_s=40,
+            failure=(
+                "WFX không mở bảng chọn RMPO sau khi bấm Add trên Sourcing ASN. "
+                "Kiểm tra Supplier trên form rồi bấm Add trên WFX."
+            ),
+        )
+    except PlaywrightTimeoutError:
+        opened = _describe_open_frames(
+            context, page_ids, snapshots, "#sectionRMPOList"
+        )
+        _write_log(log, f"[GRN] Sau khi bấm Add, WFX đang mở: {opened}.")
+        raise
     _select_po_row(popup, "#sectionRMPOList", rmpo_no)
     _click_action(
         popup,

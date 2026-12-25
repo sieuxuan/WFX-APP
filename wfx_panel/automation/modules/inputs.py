@@ -247,7 +247,9 @@ def _wait_module_search_stable(
     page: Page,
     label: str,
 ) -> None:
-    _wait_module_search_settled(page, [label], timeout_s=15)
+    # Log thật: WFX hiện lớp loading quá 15 giây cho một lượt lọc Invoice No.
+    # rồi vẫn trả kết quả. Dùng đúng mức chờ mặc định thay vì cắt ở 15 giây.
+    _wait_module_search_settled(page, [label])
 
 
 def _apply_module_search(

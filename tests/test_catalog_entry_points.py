@@ -641,6 +641,47 @@ def test_a_node_that_vanished_reports_a_stale_default_folder(clock, monkeypatch)
     assert result["code"] == "CATALOG_FOLDER_STALE"
 
 
+def test_a_tree_that_reloads_while_being_read_is_opened_again(clock, monkeypatch):
+    """Log thật: "Frame.evaluate: Frame was detached" ngay sau khi đăng nhập lại."""
+    world = _world(clock)
+    wire_automation(monkeypatch, flows, world, clock=clock)
+    opened: list[int] = []
+
+    def open_tree(*_args):
+        opened.append(1)
+        return _grid_frame(clock)
+
+    def nodes(_frame):
+        if len(opened) == 1:
+            raise flows.PlaywrightError("Frame.evaluate: Frame was detached")
+        return [{"node_id": "42", "name": "Khách A"}]
+
+    _stub(monkeypatch, "_open_catalog_tree_on_page", open_tree)
+    _stub(monkeypatch, "_catalog_folder_nodes", nodes)
+
+    result = flows.scan_catalog_folders("Apparel", "01", _quiet())
+
+    assert result["ok"] is True
+    assert len(opened) == 2
+
+
+def test_a_tree_that_keeps_reloading_still_stops(clock, monkeypatch):
+    world = _world(clock)
+    wire_automation(monkeypatch, flows, world, clock=clock)
+    opened: list[int] = []
+
+    def open_tree(*_args):
+        opened.append(1)
+        raise flows.PlaywrightError("Frame was detached")
+
+    _stub(monkeypatch, "_open_catalog_tree_on_page", open_tree)
+
+    result = flows.open_catalog_folder("Apparel", "01", "42", _quiet())
+
+    assert result["ok"] is False
+    assert len(opened) == 3
+
+
 def test_folder_click_must_be_confirmed_by_wfx(clock, monkeypatch):
     world = _world(clock)
     wire_automation(monkeypatch, flows, world, clock=clock)

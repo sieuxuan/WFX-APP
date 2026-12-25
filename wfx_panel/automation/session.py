@@ -31,6 +31,7 @@ from wfx_panel.automation._common import (
 from wfx_panel.automation.browser import (
     _attach_dialog_handler,
     _chrome_is_ready,
+    _close_alert,
     _connect_to_chrome,
     _start_persistent_chrome,
 )
@@ -164,6 +165,13 @@ _LOGIN_CHALLENGES: tuple[tuple[str, str, str], ...] = (
     ),
 )
 _LOGIN_PROBE_MS = 150
+# WFX còn báo sai mật khẩu bằng alert ngay trên trang, KHÔNG đổi URL: log thật
+# (1.3.2) có "Invalid user credentials." sau 1,5 giây rồi app chờ tiếp tới 160
+# giây và trả LOGIN_TIMEOUT, nên mật khẩu sai vẫn được tự thử lại.
+_LOGIN_ALERT_REJECTED = "invalid user"
+# Sau khi đóng alert, chờ ngắn xem WFX có chuyển sang ``?FailedCount^n`` không:
+# câu đó cho biết còn mấy lần thử.
+_LOGIN_ALERT_REDIRECT_SECONDS = 1.5
 
 
 def _login_redirect_rejection(url: str | None) -> LoginRejected | None:
@@ -214,12 +222,53 @@ def _shown_within(page: Page, selector: str, state: str = "visible") -> bool:
         return False
 
 
+class _LoginAlerts:
+    """Nghe alert WFX từ chối đăng nhập trong lúc ``login()`` đang chạy.
+
+    Đóng đúng alert đó: nội dung đã được app báo lại, còn để nó mở thì lượt
+    đăng nhập kế tiếp (với mật khẩu đúng) không kết nối được trình duyệt.
+    Alert khác giữ nguyên cho người dùng đọc.
+    """
+
+    def __init__(self, page: Page) -> None:
+        self._page = page
+        self.rejected = False
+
+    def _on_dialog(self, dialog: Any) -> None:
+        text = str(dialog.message or "").casefold()
+        if dialog.type == "alert" and _LOGIN_ALERT_REJECTED in text:
+            self.rejected = True
+            _close_alert(dialog)
+
+    def __enter__(self) -> _LoginAlerts:
+        self._page.on("dialog", self._on_dialog)
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        try:
+            self._page.remove_listener("dialog", self._on_dialog)
+        except PlaywrightError:
+            pass
+
+
+def _alert_rejection(page: Page) -> LoginRejected:
+    """Lý do cụ thể nhất cho một alert sai mật khẩu vừa được đóng."""
+    deadline = time.monotonic() + _LOGIN_ALERT_REDIRECT_SECONDS
+    while time.monotonic() < deadline:
+        rejection = _login_redirect_rejection(page.url)
+        if rejection is not None:
+            return rejection
+        _wait(page, 100)
+    return LoginRejected(*_LOGIN_REDIRECT_REJECTIONS["error"])
+
+
 def _await_login_step(
     page: Page,
     selector: str,
     state: str,
     label: str,
     timeout_ms: int = LOGIN_PAGE_TIMEOUT_MS,
+    alerts: _LoginAlerts | None = None,
 ) -> None:
     """Chờ bước đăng nhập kế tiếp, dừng ngay khi WFX đã trả lời khác đi."""
     deadline = time.monotonic() + timeout_ms / 1000
@@ -227,6 +276,8 @@ def _await_login_step(
         rejection = _login_redirect_rejection(page.url)
         if rejection is not None:
             raise rejection
+        if alerts is not None and alerts.rejected:
+            raise _alert_rejection(page)
         if _shown_within(page, selector, state):
             return
         for challenge, reason, message in _LOGIN_CHALLENGES:
@@ -250,26 +301,33 @@ def login(
         wait_until="domcontentloaded",
         timeout=LOGIN_PAGE_TIMEOUT_MS,
     )
-    user_input = page.locator("#txtUserID")
-    user_input.wait_for(state="visible", timeout=LOGIN_PAGE_TIMEOUT_MS)
-    user_input.fill(user_id)
-    page.locator("#txtCompany").fill(company_id)
-    _click(page.locator("#btlLogin[value='Next']"))
+    with _LoginAlerts(page) as alerts:
+        user_input = page.locator("#txtUserID")
+        user_input.wait_for(state="visible", timeout=LOGIN_PAGE_TIMEOUT_MS)
+        user_input.fill(user_id)
+        page.locator("#txtCompany").fill(company_id)
+        _click(page.locator("#btlLogin[value='Next']"))
 
-    _await_login_step(
-        page, "#txtPassword", "visible", "Chờ ô mật khẩu sau khi bấm Next"
-    )
-    page.locator("#txtPassword").fill(password)
-    _click(page.locator("#btlLogin[value='Log In']"))
+        _await_login_step(
+            page,
+            "#txtPassword",
+            "visible",
+            "Chờ ô mật khẩu sau khi bấm Next",
+            alerts=alerts,
+        )
+        page.locator("#txtPassword").fill(password)
+        _click(page.locator("#btlLogin[value='Log In']"))
 
-    # Catalog là menu phổ thông. Không dùng một menu Admin làm điều kiện login:
-    # tài khoản thường có thể đăng nhập hợp lệ nhưng không có System Coding.
-    _await_login_step(
-        page,
-        f"xpath={CATALOG_XPATH}",
-        "attached",
-        "Chờ menu WFX sau khi bấm Log In",
-    )
+        # Catalog là menu phổ thông. Không dùng một menu Admin làm điều kiện
+        # login: tài khoản thường có thể đăng nhập hợp lệ nhưng không có System
+        # Coding.
+        _await_login_step(
+            page,
+            f"xpath={CATALOG_XPATH}",
+            "attached",
+            "Chờ menu WFX sau khi bấm Log In",
+            alerts=alerts,
+        )
 
 
 def _session_is_active(page: Page) -> bool:

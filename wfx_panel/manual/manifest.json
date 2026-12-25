@@ -143,9 +143,9 @@
         {
           "id": "catalog-tim-style",
           "title": "Tìm Style",
-          "summary": "Tìm theo mã Article, Buyer Reference hoặc tên Article.",
+          "summary": "Tìm theo mã Article hoặc tên Article.",
           "file": "03-catalog/tim-style.md",
-          "keywords": ["article", "buyer reference", "style", "mã hàng"],
+          "keywords": ["article", "article name", "buyer reference", "style", "mã hàng"],
           "covers": {
             "modules": ["0003_6200"],
             "actions": ["find", "browse"],
@@ -436,6 +436,7 @@
               "OC_REJECT_ALL_NOT_READY",
               "OC_REJECT_ALL_PROCESS_TIMEOUT",
               "OC_REJECT_ALL_REFUSED",
+              "OC_REJECT_ALL_TAB_REQUIRED",
               "OC_REJECT_ALL_UNCONFIRMED"
             ]
           }

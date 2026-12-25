@@ -589,7 +589,6 @@ def test_the_suggestion_limit_is_clamped_to_something_sane(api):
 @pytest.mark.parametrize(
     ("category", "filter_kind", "query", "destination", "code"),
     [
-        (APPAREL, "article_name", "JACKET", None, "INVALID_FILTER"),
         (TRIMS, "buyer_reference", "PO-1", None, "INVALID_FILTER"),
         (APPAREL, "code", "   ", None, "QUERY_REQUIRED"),
         (APPAREL, "code", "F0001", "ho_so", "ARTICLE_DESTINATION_UNKNOWN"),
@@ -606,8 +605,8 @@ def test_every_invalid_combination_is_named_before_chrome_is_touched(
     assert api._login.calls == []
 
 
-def test_apparel_searches_by_buyer_reference_and_others_by_article_name(api):
-    assert api._catalog.action(APPAREL, "buyer_reference", "PO-1", None)["ok"]
+def test_every_category_can_be_searched_by_article_name(api):
+    assert api._catalog.action(APPAREL, "article_name", "JACKET", None)["ok"]
     api._login.calls.clear()
     api._catalog.prepared_category = None
     assert api._catalog.action(TRIMS, "article_name", "BUTTON", None)["ok"]
@@ -828,7 +827,7 @@ def test_a_popup_that_never_opened_is_not_searched_again(api):
     assert api._login.calls == [("destination", "F0001", "costsheet")]
 
 
-# --- ô tìm gộp: tự nhận Code hay Buyer Reference/Article Name -------------
+# --- ô tìm gộp: tự nhận Code hay Article Name -----------------------------
 
 
 @pytest.mark.parametrize(
@@ -837,9 +836,9 @@ def test_a_popup_that_never_opened_is_not_searched_again(api):
         (APPAREL, "SWV0001649", ("code", "SWV0001649")),
         (APPAREL, "skn00021", ("code", "skn00021")),
         (APPAREL, "1649", ("code", "1649")),
-        # Buyer Reference Apparel có dạng chữ + số: không được nhận là Code.
-        (APPAREL, "GMPA08941", ("buyer_reference", "GMPA08941")),
-        (APPAREL, "7012-ABC", ("buyer_reference", "7012-ABC")),
+        # Mã style trong Name Apparel có dạng chữ + số: không được nhận là Code.
+        (APPAREL, "GMPA08941", ("article_name", "GMPA08941")),
+        (APPAREL, "7012-ABC", ("article_name", "7012-ABC")),
         (TRIMS, "T0000001", ("code", "T0000001")),
         (TRIMS, "LYCRA TAPE", ("article_name", "LYCRA TAPE")),
     ],
@@ -852,46 +851,59 @@ def test_the_merged_box_routes_by_code_pattern(api, category, query, expected):
     assert api._login.calls[-1] == ("find", category, *expected)
 
 
-def test_a_buyer_reference_owned_by_one_code_searches_that_code(api):
+def test_an_article_name_owned_by_one_code_searches_that_code(api):
     _library(
         api,
         [_row("SWV0000909", "JLD-ELLOTT", "GMPA08941"), _row("SWV1", "X", "OTHER")],
     )
     _prepared(api)
 
-    api._catalog.action(APPAREL, "auto", "gmpa08941")
+    api._catalog.action(APPAREL, "auto", "jld-ellott")
 
     assert api._login.calls[-1] == ("find", APPAREL, "code", "SWV0000909")
 
 
-def test_a_shared_buyer_reference_still_lets_wfx_list_the_codes(api):
+def test_a_shared_article_name_still_lets_wfx_list_the_codes(api):
     _library(
         api,
-        [_row("SWV0000001", "A", "PO-1"), _row("SWV0000002", "B", "PO-1")],
+        [_row("SWV0000001", "POLO", "PO-1"), _row("SWV0000002", "POLO", "PO-2")],
     )
     _prepared(api)
 
-    api._catalog.action(APPAREL, "auto", "PO-1")
+    api._catalog.action(APPAREL, "auto", "POLO")
 
-    assert api._login.calls[-1] == ("find", APPAREL, "buyer_reference", "PO-1")
+    assert api._login.calls[-1] == ("find", APPAREL, "article_name", "POLO")
+
+
+def test_the_merged_box_ignores_the_buyer_reference_column(api):
+    """Ô tìm chỉ dò Name: Buyer Reference khớp thư viện không đổi thành Code."""
+    _library(api, [_row("SWV0000909", "JLD-ELLOTT", "GMPA08941")])
+    _prepared(api)
+
+    api._catalog.action(APPAREL, "auto", "GMPA08941")
+
+    assert api._login.calls[-1] == ("find", APPAREL, "article_name", "GMPA08941")
+    assert api._catalog.suggest_articles(APPAREL, "auto", "GMPA")["suggestions"] == []
 
 
 def test_an_explicit_kind_is_never_rewritten(api):
     _prepared(api)
 
-    api._catalog.action(APPAREL, "buyer_reference", "1649")
+    api._catalog.action(APPAREL, "article_name", "1649")
 
-    assert api._login.calls[-1] == ("find", APPAREL, "buyer_reference", "1649")
+    assert api._login.calls[-1] == ("find", APPAREL, "article_name", "1649")
 
 
 def test_auto_suggestions_follow_the_same_routing(api):
-    _library(api, [_row("SWV0001649", "JACKET", "GMPA08941")])
+    _library(api, [_row("SWV0001649", "JLD-GMPA08941-JACKET", "PO-1")])
 
     by_code = api._catalog.suggest_articles(APPAREL, "auto", "SWV00016")
-    by_reference = api._catalog.suggest_articles(APPAREL, "auto", "GMPA")
+    by_name = api._catalog.suggest_articles(APPAREL, "auto", "GMPA")
 
     assert [item["value"] for item in by_code["suggestions"]] == ["SWV0001649"]
-    assert [item["value"] for item in by_reference["suggestions"]] == ["GMPA08941"]
+    assert [item["value"] for item in by_name["suggestions"]] == [
+        "JLD-GMPA08941-JACKET"
+    ]
 
 
 # --- tự mở Catalog khi vào module ---------------------------------------

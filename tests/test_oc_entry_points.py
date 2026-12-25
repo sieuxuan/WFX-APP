@@ -175,6 +175,24 @@ def test_reject_all_uses_the_tab_currently_open_on_wfx(monkeypatch, world):
     )
 
 
+def test_reject_all_without_the_edi_screen_is_a_user_order_mistake(monkeypatch, world):
+    from wfx_panel.run_policy import NON_REPORTABLE_FAILURES
+
+    wire_automation(monkeypatch, oc, world)
+
+    def missing(_page):
+        raise RuntimeError("OC_REJECT_ALL_TAB_REQUIRED")
+
+    patch_automation(monkeypatch, oc, "_active_confirm_mode", missing)
+
+    result = oc.reject_all_oc_pending(log=_quiet())
+
+    assert result["code"] == "OC_REJECT_ALL_TAB_REQUIRED"
+    assert result["rejection_submitted"] is False
+    assert "EDI Buyer PO" in result["message"]
+    assert result["code"] in NON_REPORTABLE_FAILURES
+
+
 def test_reject_all_timeout_says_nothing_was_rejected(monkeypatch, world):
     wire_automation(monkeypatch, oc, world)
     patch_automation(monkeypatch, oc, "_active_confirm_mode", lambda _page: "new")

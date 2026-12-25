@@ -169,7 +169,7 @@ def test_new_pref_defaults(tmp_path):
     loaded = prefs.load_prefs(base_dir=tmp_path)
     assert loaded["hotkey"] == "ctrl+shift+x"
     assert loaded["hotkey_label"] == "Ctrl + Shift + X"
-    assert loaded["autostart"] is True
+    assert loaded["autostart"] is False
     assert loaded["start_hidden"] is False
     assert loaded["toast_enabled"] is True
     assert loaded["focus_chrome_on_module"] is True
@@ -490,6 +490,21 @@ def test_new_prefs_partial_update_preserves_others(tmp_path):
     assert loaded["theme"] == "light"
 
 
+def test_autostart_saved_by_the_old_default_is_not_a_choice(tmp_path):
+    """Bản cũ ghi True cùng mọi cài đặt khác dù người dùng chưa từng bật."""
+    (tmp_path / "prefs.json").write_text(
+        '{"theme": "dark", "autostart": true}', encoding="utf-8"
+    )
+    assert prefs.load_prefs(base_dir=tmp_path)["autostart"] is False
+
+    # Lưu cài đặt khác không được biến mặc định cũ thành lựa chọn.
+    prefs.save_prefs(base_dir=tmp_path, theme="light")
+    assert prefs.load_prefs(base_dir=tmp_path)["autostart"] is False
+
+    prefs.save_prefs(base_dir=tmp_path, autostart=True)
+    assert prefs.load_prefs(base_dir=tmp_path)["autostart"] is True
+
+
 def test_explicitly_disabled_autostart_stays_disabled(tmp_path):
     prefs.save_prefs(base_dir=tmp_path, autostart=False)
     assert prefs.load_prefs(base_dir=tmp_path)["autostart"] is False
@@ -508,6 +523,7 @@ def test_old_settings_survive_new_update_fields(tmp_path):
         "close_after_module": False,
         "hotkey": "alt+shift+k",
         "autostart": True,
+        "autostart_chosen": True,
     }
     (tmp_path / "prefs.json").write_text(
         json.dumps(old), encoding="utf-8"

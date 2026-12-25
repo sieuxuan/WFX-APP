@@ -22,6 +22,7 @@ Reject lần lượt toàn bộ PO trong thẻ New hoặc Revision đang mở tr
 
 | Hiện tượng | Cách xử lý |
 |---|---|
+| Báo chưa mở EDI Buyer PO | Mở EDI Buyer PO trên WFX, chọn thẻ New hoặc Revision rồi bấm lại. |
 | Không xác định được thẻ đang mở | Chọn lại thẻ New hoặc Revision trên WFX rồi bấm `Reject All · tab đang mở` lại. |
 | PO chưa rời khỏi bảng | Kiểm tra kết quả Reject trên WFX trước khi chạy lại. |
 | WFX báo không Reject được PO | Thẻ kết quả ghi nguyên văn thông báo của WFX và số PO đã Reject xong. Kiểm tra PO được báo trên WFX rồi chạy lại. |

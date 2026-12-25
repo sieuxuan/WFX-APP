@@ -160,8 +160,11 @@ def _click_reject_toolbar(page: Page) -> None:
 
 def _active_confirm_mode(page: Page) -> str:
     detected: set[str] = set()
+    on_edi_screen = False
     for frame in page.frames:
         try:
+            if frame.locator("#tabNew").count() and frame.locator("#tabRevision").count():
+                on_edi_screen = True
             mode = str(frame.evaluate(_ACTIVE_CONFIRM_TAB_JS) or "")
         except PlaywrightError:
             continue
@@ -169,6 +172,9 @@ def _active_confirm_mode(page: Page) -> str:
             detected.add(mode)
     if len(detected) == 1:
         return detected.pop()
+    if not detected and not on_edi_screen:
+        # Người dùng chưa mở màn EDI Buyer PO: sai trình tự, không phải lỗi app.
+        raise RuntimeError("OC_REJECT_ALL_TAB_REQUIRED")
     raise PlaywrightTimeoutError(
         "Hãy mở đúng tab New hoặc Revision trên EDI Buyer PO trước khi Reject All."
     )

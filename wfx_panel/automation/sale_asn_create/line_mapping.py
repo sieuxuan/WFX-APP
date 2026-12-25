@@ -10,6 +10,12 @@ from decimal import Decimal
 from wfx_panel.automation.sale_asn_create.values import _decimal_or_none, _fold, _po_key
 
 
+def _require_order_style(buyer: str) -> bool:
+    return " ".join(buyer.casefold().split()) in {
+        "j.lindeberg", "jld", "puma", "pum", "tw", "truewerk", "corporate office - truewerk",
+    }
+
+
 def _line_group(row: dict) -> tuple[str, str]:
     return _po_key(row.get("po_no")), _fold(row.get("style_no"))
 

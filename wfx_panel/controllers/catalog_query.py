@@ -1,15 +1,16 @@
-"""Một ô tìm Catalog: tự nhận ra người dùng đang gõ Article Code hay tên/ref.
+"""Một ô tìm Catalog: tự nhận ra người dùng đang gõ Article Code hay Article Name.
 
-Panel từng bắt chọn trước `Article Code` hoặc `Buyer Reference`/`Article Name`.
-Đó là một bước thừa: Code Apparel luôn là `SWV`/`SKN` (vài mã cũ `PSW`/`PSK`/
+Panel từng bắt chọn trước kiểu tìm. Đó là một bước thừa: Code Apparel luôn là `SWV`/`SKN` (vài mã cũ `PSW`/`PSK`/
 `PSG`) + số, Code các Category khác là chữ + dãy số (`T0000001`, `F0000001`,
 `FD0000001`, `DIE0000001`), còn người dùng hay gõ tắt 4 số cuối của Code.
-Buyer Reference Apparel thì có cả dạng chữ + số (`GMPA08941`) nên Apparel KHÔNG
-được dùng luật "chữ + số" chung.
+Tên Apparel chứa mã style dạng chữ + số (`GMPA08941`) và người dùng hay gõ riêng
+mã đó, nên Apparel KHÔNG được dùng luật "chữ + số" chung.
+
+Mọi Category đều tìm theo Article Name (cột `Name` trên WFX). Apparel không còn
+tìm theo Buyer Reference.
 
 Thư viện Article đã đồng bộ nên phần còn lại tra ngay trong máy: chuỗi khớp
-exact một Code, hoặc khớp exact một Buyer Reference/Article Name chỉ thuộc
-đúng một Code, thì tìm luôn bằng Code đó để WFX mở thẳng Style thay vì trả
+exact một Code, hoặc khớp exact một Article Name chỉ thuộc đúng một Code, thì tìm luôn bằng Code đó để WFX mở thẳng Style thay vì trả
 danh sách bắt chọn thêm lần nữa.
 """
 
@@ -21,15 +22,11 @@ from typing import Any
 from wfx_panel.stores import article_library
 
 AUTO_KIND = "auto"
-EXPLICIT_KINDS = frozenset({"code", "buyer_reference", "article_name"})
+NAME_KIND = "article_name"
 
 _APPAREL_CODE = re.compile(r"(?:SWV|SKN|PS[WKG]\d)\S*", re.IGNORECASE)
 _OTHER_CODE = re.compile(r"[A-Za-z]+\d{4,}")
 _CODE_DIGITS = re.compile(r"\d{4}")
-
-
-def secondary_kind(category_name: str) -> str:
-    return "buyer_reference" if category_name == "Apparel" else "article_name"
 
 
 def looks_like_code(category_name: str, query: str) -> bool:
@@ -77,8 +74,7 @@ def resolve(
         return "code", exact_code[0], "library_code"
     if looks_like_code(category_name, value):
         return "code", value, "code_pattern"
-    other = secondary_kind(category_name)
-    matches = _exact_codes(document, category_name, other, value)
+    matches = _exact_codes(document, category_name, NAME_KIND, value)
     if len(matches) == 1:
-        return "code", matches[0], f"library_{other}"
-    return other, value, ""
+        return "code", matches[0], f"library_{NAME_KIND}"
+    return NAME_KIND, value, ""

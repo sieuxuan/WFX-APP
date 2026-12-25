@@ -1087,6 +1087,18 @@ def test_sale_asn_order_grid_disambiguates_same_po_by_style():
             assert page.locator(
                 "#row-a #colTotalNoOfCartons"
             ).get_attribute("data-wfx-sale-asn-target") == "1"
+            page.locator("#row-a").evaluate("row => row.remove()")
+            mismatch = page.evaluate(
+                sale_asn_create._MARK_ORDER_GRID_CELL_JS,
+                {
+                    "table": sale_asn_create.ORDER_GRID_SELECTOR,
+                    "po_no": "PO-001",
+                    "style_no": "M Acel Jacket",
+                    "column_id": "colTotalNoOfCartons",
+                    "require_style": True,
+                },
+            )
+            assert not mismatch["ok"] and mismatch["count"] == 0
         finally:
             browser.close()
 
