@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.3.4",
+    "date": "2026-12-25",
+    "highlights": [
+      {
+        "title": "Upload Consumption cho nhiều Style trong Catalog",
+        "body": "Trong Catalog, chọn Apparel rồi mở Upload Consumption. Chọn một file Excel, lấy danh sách Style theo mùa hoặc nhập từ form Excel. Bạn có thể lọc theo mã hoặc tên và bỏ chọn những Style không cần tải lên.",
+        "entry": "catalog-upload-consumption"
+      },
+      {
+        "title": "Theo dõi kết quả từng Style",
+        "body": "Ứng dụng kiểm tra file trong thư mục CONSUMPTION REQUEST sau khi lưu. File trùng tên được bỏ qua. Nếu một Style gặp lỗi, bạn có thể xem kết quả của dòng đó trong khi các Style tiếp theo vẫn được xử lý.",
+        "entry": "catalog-upload-consumption"
+      },
+      {
+        "title": "Tác vụ chạy nền khi bạn làm việc ở cửa sổ khác",
+        "body": "Tự chuyển sang Chrome mặc định tắt. Bạn có thể thu nhỏ Chrome trong lúc tác vụ chạy. Khi cần theo dõi trực tiếp trên WFX, hãy bật lại tùy chọn này trong Cài đặt.",
+        "entry": "hang-ngay-trang-thai"
+      }
+    ]
+  },
+  {
     "version": "1.3.3",
     "date": "2026-12-25",
     "highlights": [
